@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Cmd/Ctrl+S and Cmd/Ctrl+R now run the code while focus is inside the
+  component, replacing the browser's save dialog and reload (Send in Express
+  and Hono modes). Shift+Cmd/Ctrl+R still reloads. Opt out with
+  `runHotkeys={false}`.
+
 ## 1.0.42-c — 2026-11-24 (CodeMirror QA)
 
 - Adds the Python console mode from stable v1.0.40

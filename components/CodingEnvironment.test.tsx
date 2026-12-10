@@ -666,3 +666,92 @@ describe('CodingEnvironment python run controls', () => {
     expect(screen.getByRole('button', { name: 'RUNNING...' })).toBeDisabled();
   });
 });
+
+describe('CodingEnvironment run hotkeys', () => {
+  beforeEach(() => {
+    vi.stubGlobal('MessageChannel', FakeMessageChannel);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const press = (target: Element, init: KeyboardEventInit) =>
+    fireEvent.keyDown(target, { bubbles: true, cancelable: true, ...init });
+
+  it('runs on Cmd+S inside the component and blocks the browser default', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun });
+    const notPrevented = press(screen.getByRole('button', { name: 'RUN CODE' }), { key: 's', metaKey: true });
+    expect(notPrevented).toBe(false);
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs on Ctrl+R from the code editor', async () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun });
+    const editor = await screen.findByLabelText('Code editor');
+    expect(press(editor, { key: 'r', ctrlKey: true })).toBe(false);
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores auto-repeat but still blocks the default', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun });
+    expect(press(screen.getByRole('button', { name: 'RUN CODE' }), { key: 's', metaKey: true, repeat: true })).toBe(false);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when runHotkeys is false', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun, runHotkeys: false });
+    const button = screen.getByRole('button', { name: 'RUN CODE' });
+    expect(press(button, { key: 's', metaKey: true })).toBe(true);
+    expect(onRun).not.toHaveBeenCalled();
+    expect(button).not.toHaveAttribute('title');
+  });
+
+  it('blocks the default but does not run while a run is in progress', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun, isRunning: true });
+    expect(press(screen.getByRole('button', { name: 'RUNNING...' }), { key: 's', metaKey: true })).toBe(false);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('blocks the default but does not run before the prediction is answered', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun, predictionPrompt: 'What happens?' });
+    expect(press(screen.getByRole('button', { name: 'RUN CODE' }), { key: 'r', metaKey: true })).toBe(false);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('never stops a running Python program', () => {
+    const onRun = vi.fn();
+    const onStop = vi.fn();
+    renderCodingEnvironment('python', { onRun, onStop, isRunning: true, runtimeStatus: { state: 'ready' } });
+    expect(press(screen.getByRole('button', { name: 'STOP' }), { key: 's', metaKey: true })).toBe(false);
+    expect(onRun).not.toHaveBeenCalled();
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it('leaves Shift+Cmd+R to the browser', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('node-js', { onRun });
+    expect(press(screen.getByRole('button', { name: 'RUN CODE' }), { key: 'r', metaKey: true, shiftKey: true })).toBe(true);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('presses Send in server modes', () => {
+    const onRun = vi.fn();
+    renderCodingEnvironment('express', { onRun });
+    expect(onRun).not.toHaveBeenCalled();
+    expect(press(screen.getByRole('button', { name: 'Send' }), { key: 's', metaKey: true })).toBe(false);
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds the shortcut hint to the Run button title', () => {
+    renderCodingEnvironment('node-js');
+    expect(screen.getByRole('button', { name: 'RUN CODE' }).getAttribute('title')).toMatch(/^Run code \(.+S or .+R\)$/);
+  });
+});
