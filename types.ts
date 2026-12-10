@@ -90,6 +90,8 @@ export interface CodeShoeboxProps {
   mediaAssets?: readonly MediaAsset[];
   /** Enables Emmet abbreviation completions in editable HTML models. */
   enableEmmet?: boolean;
+  /** Cmd/Ctrl+S and Cmd/Ctrl+R run the code while focus is inside the component, replacing the browser's save dialog and reload. Defaults to true. Shift+Cmd/Ctrl+R still reloads. */
+  runHotkeys?: boolean;
   /** Host-authored, local-only routes for fetch and html-js-fetch; supplying this also enables mocking in react-app. */
   mockApi?: MockApiConfig;
   themeMode: ThemeMode;

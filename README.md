@@ -196,6 +196,13 @@ execution.
 />
 ```
 
+### Run hotkeys
+
+Cmd/Ctrl+S and Cmd/Ctrl+R run the code while keyboard focus is anywhere inside
+the component, so learners who save by habit do not get the browser's save
+dialog. In Express and Hono modes they press Send. Shift+Cmd/Ctrl+R still
+reloads. Pass `runHotkeys={false}` to turn this off.
+
 ### Hono Usage
 
 When using the `hono` or `hono-ts` environments, you must **export your app instance as default**. 
@@ -532,6 +539,7 @@ when local CSS should apply.
 | `fixtureCss` | `string` | No | Trusted host-authored styles restored before every Run in `dom` mode; shown as a read-only `style.css` tab. |
 | `mediaAssets` | `readonly MediaAsset[]` | No | Host-authored image/audio/video descriptors shown read-only in `html-js-css-media`; the first 3 are displayed. |
 | `enableEmmet` | `boolean` | No | Enables Emmet abbreviation completions in editable HTML models; defaults to `false`. |
+| `runHotkeys` | `boolean` | No | Cmd/Ctrl+S and Cmd/Ctrl+R run the code while focus is inside the component, replacing the browser's save dialog and reload; defaults to `true`. Shift+Cmd/Ctrl+R still reloads. |
 | `mockApi` | `MockApiConfig` | No | Host-authored mock routes for `fetch` and `html-js-fetch`; supplying this also enables mocking in `react-app`. Routes remain outside learner code and persistence. |
 | `theme` | `Theme` | Yes | An object defining the color palette. See `theme.ts` for structure. |
 | `themeMode` | `'light' \| 'dark'` | Yes | Toggles the UI and editor between light and dark visual styles. |

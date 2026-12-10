@@ -19,6 +19,7 @@ import { isMockApiEnabled } from '../runtime/mockApi';
 import { OutputFrame } from './OutputFrame';
 import { ServerOutput } from './ServerOutput';
 import { Button } from './Button';
+import { isRunHotkey, getRunHotkeyHint } from './runHotkeys';
 import { ThemeMode, EnvironmentMode, MediaAsset, MockApiConfig, RuntimeStatus } from '../types';
 import {
   HTML_CSS_FILE_NAMES,
@@ -94,6 +95,7 @@ interface CodingEnvironmentProps {
   stopTrigger?: number;
   retryTrigger?: number;
   pythonInput?: string;
+  runHotkeys?: boolean;
 }
 
 export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({ 
@@ -121,12 +123,14 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   stopTrigger = 0,
   retryTrigger = 0,
   pythonInput,
+  runHotkeys = true,
 }) => {
   const [predictionAnswer, setPredictionAnswer] = useState('');
   const [isPredictionLocked, setIsPredictionLocked] = useState(false);
   const [layout, setLayout] = useState<'horizontal' | 'vertical'>('horizontal');
   const [editorRatio, setEditorRatio] = useState(0.5);
   const [isDragging, setIsDragging] = useState(false);
+  const [sendTrigger, setSendTrigger] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isPredictionFulfilled = !predictionPrompt || predictionAnswer.trim().length > 0;
@@ -254,8 +258,26 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   const isServerMode = environmentMode.startsWith('express') || environmentMode.startsWith('hono');
   const isPython = environmentMode === 'python';
 
+  const handleRunHotkey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isRunHotkey(event)) return;
+    // Always swallow the browser's save dialog / reload, even when Run is unavailable.
+    event.preventDefault();
+    if (event.repeat) return;
+    if (isServerMode) {
+      setSendTrigger((n) => n + 1);
+      return;
+    }
+    // Mirror the toolbar: no Run button is rendered while Python loads/fails or runs (STOP).
+    if (isPython && (runtimeStatus.state !== 'ready' || isRunning)) return;
+    if ((isRunning && !mockApiEnabled) || !isPredictionFulfilled) return;
+    handleRunClick();
+  };
+
   return (
-    <div className={`flex-1 flex flex-col overflow-hidden ${themeMode === 'dark' ? 'bg-[#1e1e1e]' : 'bg-white'}`}>
+    <div
+      onKeyDownCapture={runHotkeys ? handleRunHotkey : undefined}
+      className={`flex-1 flex flex-col overflow-hidden ${themeMode === 'dark' ? 'bg-[#1e1e1e]' : 'bg-white'}`}
+    >
       {/* Prediction UI */}
       {predictionPrompt && (
         <div className={`p-4 border-b flex gap-4 ${themeMode === 'dark' ? 'bg-[#252526] border-white/10' : 'bg-blue-50 border-blue-100'}`}>
@@ -355,6 +377,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
             <Button 
               onClick={handleRunClick} 
               disabled={(isRunning && !mockApiEnabled) || !isPredictionFulfilled}
+              title={runHotkeys ? `Run code (${getRunHotkeyHint()})` : undefined}
               variant="primary"
               className="h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20"
               icon={isRunning ? <CheckCircle2 className="animate-pulse" size={14}/> : <Play size={14}/>}
@@ -429,6 +452,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
                 isBlurred={!isPredictionFulfilled} 
                 debugMode={debugMode}
                 onTriggerRun={handleRunClick}
+                sendTrigger={sendTrigger}
               />
             ) : (
               <OutputFrame

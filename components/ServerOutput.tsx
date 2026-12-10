@@ -21,6 +21,8 @@ interface ServerOutputProps {
   isBlurred?: boolean;
   debugMode?: boolean;
   onTriggerRun?: () => void;
+  /** Increment to press Send (e.g. from a run hotkey); ignored on mount. */
+  sendTrigger?: number;
 }
 
 interface RequestResponse {
@@ -37,7 +39,8 @@ export const ServerOutput: React.FC<ServerOutputProps> = ({
   environmentMode,
   isBlurred = false,
   debugMode = false,
-  onTriggerRun
+  onTriggerRun,
+  sendTrigger = 0
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -219,6 +222,19 @@ export const ServerOutput: React.FC<ServerOutputProps> = ({
           console.warn("ServerOutput: onTriggerRun prop missing");
       }
   };
+
+  const sendClickRef = useRef(handleSendClick);
+  const canSendRef = useRef(false);
+  useEffect(() => {
+    sendClickRef.current = handleSendClick;
+    canSendRef.current = !isLoading && !isBlurred;
+  });
+  const lastSendTriggerRef = useRef(sendTrigger);
+  useEffect(() => {
+    if (sendTrigger === lastSendTriggerRef.current) return;
+    lastSendTriggerRef.current = sendTrigger;
+    if (sendTrigger > 0 && canSendRef.current) sendClickRef.current();
+  }, [sendTrigger]);
 
   useEffect(() => {
     if (!isLoading || !pendingRequest || serverReady || runtimeError) {

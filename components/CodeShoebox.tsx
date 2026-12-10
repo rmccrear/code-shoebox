@@ -21,6 +21,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
   prediction_prompt,
   debugMode = false,
   pythonInput,
+  runHotkeys = true,
 }) => {
   const [runTrigger, setRunTrigger] = useState<number>(0);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -107,6 +108,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
         fixtureCss={fixtureCss}
         mediaAssets={mediaAssets}
         enableEmmet={enableEmmet}
+        runHotkeys={runHotkeys}
         createTypeScriptWorker={createTypeScriptWorker}
         mockApi={mockApi}
         predictionPrompt={prediction_prompt}

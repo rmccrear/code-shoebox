@@ -100,6 +100,29 @@ describe('ServerOutput', () => {
     expect(screen.getByRole('button', { name: 'Starting...' })).toBeDisabled();
   });
 
+  it('presses Send when sendTrigger changes, but not on mount', () => {
+    const onTriggerRun = vi.fn();
+    const { rerender } = renderServerOutput({ onTriggerRun, sendTrigger: 0 });
+    expect(onTriggerRun).not.toHaveBeenCalled();
+
+    const props = { runTrigger: 0, code: '', themeMode: 'dark' as const, environmentMode: 'express' as const, onTriggerRun };
+    rerender(<ServerOutput {...props} sendTrigger={1} />);
+    expect(onTriggerRun).toHaveBeenCalledTimes(1);
+
+    rerender(<ServerOutput {...props} sendTrigger={1} themeMode="light" />);
+    expect(onTriggerRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not mount-fire for a nonzero sendTrigger and ignores triggers while blurred', () => {
+    const onTriggerRun = vi.fn();
+    const { rerender } = renderServerOutput({ onTriggerRun, sendTrigger: 3, isBlurred: true });
+    expect(onTriggerRun).not.toHaveBeenCalled();
+    rerender(
+      <ServerOutput runTrigger={0} code="" themeMode="dark" environmentMode="express" onTriggerRun={onTriggerRun} isBlurred sendTrigger={4} />
+    );
+    expect(onTriggerRun).not.toHaveBeenCalled();
+  });
+
   it('dispatches the queued request when the sandbox reports SERVER_READY', () => {
     const { channel } = renderServerOutput();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
