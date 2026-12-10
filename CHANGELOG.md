@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.43-c — 2026-12-09 (CodeMirror QA)
 
 - Cmd/Ctrl+S and Cmd/Ctrl+R now run the code while focus is inside the
   component, replacing the browser's save dialog and reload (Send in Express
