@@ -3116,7 +3116,8 @@ var ServerOutput = ({
   environmentMode,
   isBlurred = false,
   debugMode = false,
-  onTriggerRun
+  onTriggerRun,
+  sendTrigger = 0
 }) => {
   const iframeRef = useRef2(null);
   const containerRef = useRef2(null);
@@ -3260,6 +3261,18 @@ var ServerOutput = ({
       console.warn("ServerOutput: onTriggerRun prop missing");
     }
   };
+  const sendClickRef = useRef2(handleSendClick);
+  const canSendRef = useRef2(false);
+  useEffect2(() => {
+    sendClickRef.current = handleSendClick;
+    canSendRef.current = !isLoading && !isBlurred;
+  });
+  const lastSendTriggerRef = useRef2(sendTrigger);
+  useEffect2(() => {
+    if (sendTrigger === lastSendTriggerRef.current) return;
+    lastSendTriggerRef.current = sendTrigger;
+    if (sendTrigger > 0 && canSendRef.current) sendClickRef.current();
+  }, [sendTrigger]);
   useEffect2(() => {
     if (!isLoading || !pendingRequest || serverReady || runtimeError) {
       if (startupTimeoutRef.current) {
@@ -3393,6 +3406,15 @@ var ServerOutput = ({
   ] });
 };
 
+// components/runHotkeys.ts
+var isRunHotkey = (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return false;
+  const key = event.key.toLowerCase();
+  return key === "s" || key === "r";
+};
+var isApplePlatform = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+var getRunHotkeyHint = () => isApplePlatform() ? "\u2318S or \u2318R" : "Ctrl+S or Ctrl+R";
+
 // runtime/fileBundle.ts
 var HTML_CSS_FILE_NAMES = ["index.html", "style.css"];
 var HTML_JS_FILE_NAMES = ["index.html", "script.js"];
@@ -3516,13 +3538,15 @@ var CodingEnvironment = ({
   onRetry,
   stopTrigger = 0,
   retryTrigger = 0,
-  pythonInput
+  pythonInput,
+  runHotkeys = true
 }) => {
   const [predictionAnswer, setPredictionAnswer] = useState4("");
   const [isPredictionLocked, setIsPredictionLocked] = useState4(false);
   const [layout, setLayout] = useState4("horizontal");
   const [editorRatio, setEditorRatio] = useState4(0.5);
   const [isDragging, setIsDragging] = useState4(false);
+  const [sendTrigger, setSendTrigger] = useState4(0);
   const containerRef = useRef3(null);
   const isPredictionFulfilled = !predictionPrompt || predictionAnswer.trim().length > 0;
   const isPredictionSourceMode = !!predictionPrompt || isPredictionLocked;
@@ -3622,188 +3646,209 @@ var CodingEnvironment = ({
   }, [isDragging, handleMouseMove, handleMouseUp]);
   const isServerMode = environmentMode.startsWith("express") || environmentMode.startsWith("hono");
   const isPython = environmentMode === "python";
-  return /* @__PURE__ */ jsxs8("div", { className: `flex-1 flex flex-col overflow-hidden ${themeMode === "dark" ? "bg-[#1e1e1e]" : "bg-white"}`, children: [
-    predictionPrompt && /* @__PURE__ */ jsx9("div", { className: `p-4 border-b flex gap-4 ${themeMode === "dark" ? "bg-[#252526] border-white/10" : "bg-blue-50 border-blue-100"}`, children: /* @__PURE__ */ jsxs8("div", { className: "flex-1", children: [
-      /* @__PURE__ */ jsx9("h3", { className: "text-xs font-bold uppercase tracking-wider text-purple-500 mb-2", children: "Knowledge Check" }),
-      /* @__PURE__ */ jsx9("div", { className: "text-sm opacity-80 mb-3", children: predictionPrompt }),
-      /* @__PURE__ */ jsx9(
-        "textarea",
-        {
-          value: predictionAnswer,
-          onChange: (e) => setPredictionAnswer(e.target.value),
-          disabled: isPredictionLocked,
-          placeholder: "What will happen when the code runs?",
-          className: `w-full p-2 text-sm rounded border focus:ring-1 focus:ring-purple-500 outline-none transition-all ${themeMode === "dark" ? "bg-black/20 border-white/10 text-white" : "bg-white border-gray-200"}`
-        }
-      )
-    ] }) }),
-    /* @__PURE__ */ jsxs8("div", { className: `h-12 px-4 border-b flex items-center justify-between ${themeMode === "dark" ? "bg-[#1e1e1e] border-white/10 text-gray-400" : "bg-white border-gray-100"}`, children: [
-      /* @__PURE__ */ jsxs8("div", { className: "flex min-w-0 items-center gap-2 overflow-hidden", children: [
-        /* @__PURE__ */ jsx9(FileCode, { className: "h-4 w-4 shrink-0 text-blue-500" }),
-        isTabbedMode ? /* @__PURE__ */ jsx9("div", { className: "flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap", children: visibleTabs.map((tab) => {
-          const isMediaTab = tab === "media";
-          const isApiServerTab = tab === "api-server";
-          const isFixtureFile = hasDomFixtures && tab !== "script.js";
-          const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
-          const tabLabel = isMediaTab ? "Media" : isApiServerTab ? "API Server" : tab;
-          return /* @__PURE__ */ jsxs8(
-            "button",
+  const handleRunHotkey = (event) => {
+    if (!isRunHotkey(event)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (isServerMode) {
+      setSendTrigger((n) => n + 1);
+      return;
+    }
+    if (isPython && (runtimeStatus.state !== "ready" || isRunning)) return;
+    if (isRunning && !mockApiEnabled || !isPredictionFulfilled) return;
+    handleRunClick();
+  };
+  return /* @__PURE__ */ jsxs8(
+    "div",
+    {
+      onKeyDownCapture: runHotkeys ? handleRunHotkey : void 0,
+      className: `flex-1 flex flex-col overflow-hidden ${themeMode === "dark" ? "bg-[#1e1e1e]" : "bg-white"}`,
+      children: [
+        predictionPrompt && /* @__PURE__ */ jsx9("div", { className: `p-4 border-b flex gap-4 ${themeMode === "dark" ? "bg-[#252526] border-white/10" : "bg-blue-50 border-blue-100"}`, children: /* @__PURE__ */ jsxs8("div", { className: "flex-1", children: [
+          /* @__PURE__ */ jsx9("h3", { className: "text-xs font-bold uppercase tracking-wider text-purple-500 mb-2", children: "Knowledge Check" }),
+          /* @__PURE__ */ jsx9("div", { className: "text-sm opacity-80 mb-3", children: predictionPrompt }),
+          /* @__PURE__ */ jsx9(
+            "textarea",
             {
-              type: "button",
-              onClick: () => setActiveTab(tab),
-              title: isMediaTab ? "Read-only media" : isApiServerTab ? "Read-only mock API" : isFixtureFile ? "Fixed fixture" : void 0,
-              "aria-pressed": selectedTab === tab,
-              className: `px-2 py-1 rounded text-xs font-mono font-medium transition-colors ${selectedTab === tab ? themeMode === "dark" ? "bg-white/10 text-blue-400" : "bg-blue-50 text-blue-600" : "opacity-50 hover:opacity-80"}`,
-              children: [
-                tabLabel,
-                isReadOnlyTab && /* @__PURE__ */ jsx9(Lock2, { "aria-hidden": "true", className: "ml-1 inline h-3 w-3" })
-              ]
-            },
-            tab
-          );
-        }) }) : /* @__PURE__ */ jsx9("span", { className: "text-xs font-mono font-medium hidden sm:inline", children: getDisplayFilename(environmentMode) })
-      ] }),
-      /* @__PURE__ */ jsxs8("div", { className: "flex items-center gap-4", children: [
-        /* @__PURE__ */ jsxs8("div", { className: "flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5", children: [
-          /* @__PURE__ */ jsxs8(
-            "button",
-            {
-              onClick: () => setLayout("horizontal"),
-              title: "Split View (Side by Side)",
-              className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "horizontal" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
-              children: [
-                /* @__PURE__ */ jsx9(Columns, { size: 12 }),
-                /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Split" })
-              ]
-            }
-          ),
-          /* @__PURE__ */ jsxs8(
-            "button",
-            {
-              onClick: () => setLayout("vertical"),
-              title: "Vertical View (Stacked)",
-              className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "vertical" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
-              children: [
-                /* @__PURE__ */ jsx9(Rows, { size: 12 }),
-                /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Stacked" })
-              ]
+              value: predictionAnswer,
+              onChange: (e) => setPredictionAnswer(e.target.value),
+              disabled: isPredictionLocked,
+              placeholder: "What will happen when the code runs?",
+              className: `w-full p-2 text-sm rounded border focus:ring-1 focus:ring-purple-500 outline-none transition-all ${themeMode === "dark" ? "bg-black/20 border-white/10 text-white" : "bg-white border-gray-200"}`
             }
           )
+        ] }) }),
+        /* @__PURE__ */ jsxs8("div", { className: `h-12 px-4 border-b flex items-center justify-between ${themeMode === "dark" ? "bg-[#1e1e1e] border-white/10 text-gray-400" : "bg-white border-gray-100"}`, children: [
+          /* @__PURE__ */ jsxs8("div", { className: "flex min-w-0 items-center gap-2 overflow-hidden", children: [
+            /* @__PURE__ */ jsx9(FileCode, { className: "h-4 w-4 shrink-0 text-blue-500" }),
+            isTabbedMode ? /* @__PURE__ */ jsx9("div", { className: "flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap", children: visibleTabs.map((tab) => {
+              const isMediaTab = tab === "media";
+              const isApiServerTab = tab === "api-server";
+              const isFixtureFile = hasDomFixtures && tab !== "script.js";
+              const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
+              const tabLabel = isMediaTab ? "Media" : isApiServerTab ? "API Server" : tab;
+              return /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setActiveTab(tab),
+                  title: isMediaTab ? "Read-only media" : isApiServerTab ? "Read-only mock API" : isFixtureFile ? "Fixed fixture" : void 0,
+                  "aria-pressed": selectedTab === tab,
+                  className: `px-2 py-1 rounded text-xs font-mono font-medium transition-colors ${selectedTab === tab ? themeMode === "dark" ? "bg-white/10 text-blue-400" : "bg-blue-50 text-blue-600" : "opacity-50 hover:opacity-80"}`,
+                  children: [
+                    tabLabel,
+                    isReadOnlyTab && /* @__PURE__ */ jsx9(Lock2, { "aria-hidden": "true", className: "ml-1 inline h-3 w-3" })
+                  ]
+                },
+                tab
+              );
+            }) }) : /* @__PURE__ */ jsx9("span", { className: "text-xs font-mono font-medium hidden sm:inline", children: getDisplayFilename(environmentMode) })
+          ] }),
+          /* @__PURE__ */ jsxs8("div", { className: "flex items-center gap-4", children: [
+            /* @__PURE__ */ jsxs8("div", { className: "flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5", children: [
+              /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  onClick: () => setLayout("horizontal"),
+                  title: "Split View (Side by Side)",
+                  className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "horizontal" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
+                  children: [
+                    /* @__PURE__ */ jsx9(Columns, { size: 12 }),
+                    /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Split" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  onClick: () => setLayout("vertical"),
+                  title: "Vertical View (Stacked)",
+                  className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "vertical" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
+                  children: [
+                    /* @__PURE__ */ jsx9(Rows, { size: 12 }),
+                    /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Stacked" })
+                  ]
+                }
+              )
+            ] }),
+            isPython && runtimeStatus.state !== "ready" ? /* @__PURE__ */ jsx9(
+              Button,
+              {
+                onClick: runtimeStatus.state === "failed" ? onRetry : void 0,
+                disabled: runtimeStatus.state === "loading",
+                variant: "primary",
+                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
+                icon: runtimeStatus.state === "loading" ? /* @__PURE__ */ jsx9(LoaderCircle, { className: "animate-spin", size: 14 }) : /* @__PURE__ */ jsx9(RotateCcw, { size: 14 }),
+                children: runtimeStatus.state === "loading" ? "LOADING PYTHON\u2026" : "RETRY LOADING"
+              }
+            ) : isPython && isRunning ? /* @__PURE__ */ jsx9(
+              Button,
+              {
+                onClick: onStop,
+                variant: "primary",
+                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
+                icon: /* @__PURE__ */ jsx9(Square, { size: 14 }),
+                children: "STOP"
+              }
+            ) : !isServerMode && /* @__PURE__ */ jsx9(
+              Button,
+              {
+                onClick: handleRunClick,
+                disabled: isRunning && !mockApiEnabled || !isPredictionFulfilled,
+                title: runHotkeys ? `Run code (${getRunHotkeyHint()})` : void 0,
+                variant: "primary",
+                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
+                icon: isRunning ? /* @__PURE__ */ jsx9(CheckCircle2, { className: "animate-pulse", size: 14 }) : /* @__PURE__ */ jsx9(Play, { size: 14 }),
+                children: isRunning ? mockApiEnabled ? "RUN AGAIN" : "RUNNING..." : "RUN CODE"
+              }
+            )
+          ] })
         ] }),
-        isPython && runtimeStatus.state !== "ready" ? /* @__PURE__ */ jsx9(
-          Button,
-          {
-            onClick: runtimeStatus.state === "failed" ? onRetry : void 0,
-            disabled: runtimeStatus.state === "loading",
-            variant: "primary",
-            className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-            icon: runtimeStatus.state === "loading" ? /* @__PURE__ */ jsx9(LoaderCircle, { className: "animate-spin", size: 14 }) : /* @__PURE__ */ jsx9(RotateCcw, { size: 14 }),
-            children: runtimeStatus.state === "loading" ? "LOADING PYTHON\u2026" : "RETRY LOADING"
-          }
-        ) : isPython && isRunning ? /* @__PURE__ */ jsx9(
-          Button,
-          {
-            onClick: onStop,
-            variant: "primary",
-            className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-            icon: /* @__PURE__ */ jsx9(Square, { size: 14 }),
-            children: "STOP"
-          }
-        ) : !isServerMode && /* @__PURE__ */ jsx9(
-          Button,
-          {
-            onClick: handleRunClick,
-            disabled: isRunning && !mockApiEnabled || !isPredictionFulfilled,
-            variant: "primary",
-            className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-            icon: isRunning ? /* @__PURE__ */ jsx9(CheckCircle2, { className: "animate-pulse", size: 14 }) : /* @__PURE__ */ jsx9(Play, { size: 14 }),
-            children: isRunning ? mockApiEnabled ? "RUN AGAIN" : "RUNNING..." : "RUN CODE"
-          }
-        )
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxs8("div", { ref: containerRef, className: `flex-1 flex overflow-hidden ${layout === "horizontal" ? "flex-row" : "flex-col"}`, children: [
-      /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${editorRatio * 100}%` }, className: "relative flex flex-col min-w-0 min-h-0", children: reactAppBundleError ? /* @__PURE__ */ jsxs8(
-        "div",
-        {
-          role: "alert",
-          className: `m-4 rounded border p-4 text-sm ${themeMode === "dark" ? "border-red-400/30 bg-red-950/30 text-red-200" : "border-red-200 bg-red-50 text-red-800"}`,
-          children: [
-            /* @__PURE__ */ jsx9("strong", { children: "Invalid React App workspace:" }),
-            " ",
-            reactAppBundleError
-          ]
-        }
-      ) : selectedTab === "media" ? /* @__PURE__ */ jsx9(
-        MediaPanel,
-        {
-          mediaAssets: environmentMode === "html-js-css-media" ? mediaAssets ?? [] : [],
-          themeMode
-        }
-      ) : selectedTab === "api-server" ? /* @__PURE__ */ jsx9(ApiServerPanel, { mockApi, themeMode }) : isPredictionSourceMode ? /* @__PURE__ */ jsx9(
-        ReadOnlyCodeViewer,
-        {
-          code: editorCode,
-          filename: displayedFilename,
-          language: displayedLanguage,
-          themeMode
-        }
-      ) : /* @__PURE__ */ jsx9(React5.Suspense, { fallback: /* @__PURE__ */ jsx9("div", { className: "h-full w-full flex items-center justify-center text-sm opacity-50", children: "Loading Editor..." }), children: /* @__PURE__ */ jsx9(
-        CodeEditor,
-        {
-          code: editorCode,
-          onChange: handleEditorChange,
-          themeMode,
-          environmentMode,
-          sessionId,
-          activeFile: isTabbedMode ? selectedFile ?? void 0 : void 0,
-          enableEmmet,
-          createTypeScriptWorker,
-          workspaceFiles: files ?? void 0,
-          readOnly: hasDomFixtures && selectedFile !== "script.js"
-        }
-      ) }) }),
-      /* @__PURE__ */ jsx9(
-        "div",
-        {
-          onMouseDown: handleMouseDown,
-          className: `flex items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === "horizontal" ? "w-1.5 cursor-col-resize" : "h-1.5 cursor-row-resize"} ${themeMode === "dark" ? "bg-black/40" : "bg-gray-100"}`,
-          children: layout === "horizontal" ? /* @__PURE__ */ jsx9(GripVertical, { size: 10, className: "opacity-20" }) : /* @__PURE__ */ jsx9(GripHorizontal3, { size: 10, className: "opacity-20" })
-        }
-      ),
-      /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${(1 - editorRatio) * 100}%` }, className: `relative flex flex-col min-w-0 min-h-0 ${isDragging ? "pointer-events-none" : ""}`, children: /* @__PURE__ */ jsx9("div", { className: "flex-1 p-2 md:p-3 overflow-hidden", children: isServerMode ? /* @__PURE__ */ jsx9(
-        ServerOutput,
-        {
-          runTrigger,
-          code,
-          themeMode,
-          environmentMode,
-          isBlurred: !isPredictionFulfilled,
-          debugMode,
-          onTriggerRun: handleRunClick
-        }
-      ) : /* @__PURE__ */ jsx9(
-        OutputFrame,
-        {
-          runTrigger,
-          code,
-          themeMode,
-          environmentMode,
-          fixtureHtml: environmentMode === "dom" ? fixtureHtml : void 0,
-          fixtureCss: environmentMode === "dom" ? fixtureCss : void 0,
-          mockApi: mockApiEnabled ? mockApi : void 0,
-          isBlurred: !isPredictionFulfilled,
-          isPredictionMode: !!predictionPrompt,
-          debugMode,
-          onExecutionComplete: mockApiEnabled || isPython ? onExecutionComplete : void 0,
-          onRuntimeStatus: isPython ? onRuntimeStatus : void 0,
-          stopTrigger,
-          retryTrigger,
-          pythonInput
-        }
-      ) }) })
-    ] })
-  ] });
+        /* @__PURE__ */ jsxs8("div", { ref: containerRef, className: `flex-1 flex overflow-hidden ${layout === "horizontal" ? "flex-row" : "flex-col"}`, children: [
+          /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${editorRatio * 100}%` }, className: "relative flex flex-col min-w-0 min-h-0", children: reactAppBundleError ? /* @__PURE__ */ jsxs8(
+            "div",
+            {
+              role: "alert",
+              className: `m-4 rounded border p-4 text-sm ${themeMode === "dark" ? "border-red-400/30 bg-red-950/30 text-red-200" : "border-red-200 bg-red-50 text-red-800"}`,
+              children: [
+                /* @__PURE__ */ jsx9("strong", { children: "Invalid React App workspace:" }),
+                " ",
+                reactAppBundleError
+              ]
+            }
+          ) : selectedTab === "media" ? /* @__PURE__ */ jsx9(
+            MediaPanel,
+            {
+              mediaAssets: environmentMode === "html-js-css-media" ? mediaAssets ?? [] : [],
+              themeMode
+            }
+          ) : selectedTab === "api-server" ? /* @__PURE__ */ jsx9(ApiServerPanel, { mockApi, themeMode }) : isPredictionSourceMode ? /* @__PURE__ */ jsx9(
+            ReadOnlyCodeViewer,
+            {
+              code: editorCode,
+              filename: displayedFilename,
+              language: displayedLanguage,
+              themeMode
+            }
+          ) : /* @__PURE__ */ jsx9(React5.Suspense, { fallback: /* @__PURE__ */ jsx9("div", { className: "h-full w-full flex items-center justify-center text-sm opacity-50", children: "Loading Editor..." }), children: /* @__PURE__ */ jsx9(
+            CodeEditor,
+            {
+              code: editorCode,
+              onChange: handleEditorChange,
+              themeMode,
+              environmentMode,
+              sessionId,
+              activeFile: isTabbedMode ? selectedFile ?? void 0 : void 0,
+              enableEmmet,
+              createTypeScriptWorker,
+              workspaceFiles: files ?? void 0,
+              readOnly: hasDomFixtures && selectedFile !== "script.js"
+            }
+          ) }) }),
+          /* @__PURE__ */ jsx9(
+            "div",
+            {
+              onMouseDown: handleMouseDown,
+              className: `flex items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === "horizontal" ? "w-1.5 cursor-col-resize" : "h-1.5 cursor-row-resize"} ${themeMode === "dark" ? "bg-black/40" : "bg-gray-100"}`,
+              children: layout === "horizontal" ? /* @__PURE__ */ jsx9(GripVertical, { size: 10, className: "opacity-20" }) : /* @__PURE__ */ jsx9(GripHorizontal3, { size: 10, className: "opacity-20" })
+            }
+          ),
+          /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${(1 - editorRatio) * 100}%` }, className: `relative flex flex-col min-w-0 min-h-0 ${isDragging ? "pointer-events-none" : ""}`, children: /* @__PURE__ */ jsx9("div", { className: "flex-1 p-2 md:p-3 overflow-hidden", children: isServerMode ? /* @__PURE__ */ jsx9(
+            ServerOutput,
+            {
+              runTrigger,
+              code,
+              themeMode,
+              environmentMode,
+              isBlurred: !isPredictionFulfilled,
+              debugMode,
+              onTriggerRun: handleRunClick,
+              sendTrigger
+            }
+          ) : /* @__PURE__ */ jsx9(
+            OutputFrame,
+            {
+              runTrigger,
+              code,
+              themeMode,
+              environmentMode,
+              fixtureHtml: environmentMode === "dom" ? fixtureHtml : void 0,
+              fixtureCss: environmentMode === "dom" ? fixtureCss : void 0,
+              mockApi: mockApiEnabled ? mockApi : void 0,
+              isBlurred: !isPredictionFulfilled,
+              isPredictionMode: !!predictionPrompt,
+              debugMode,
+              onExecutionComplete: mockApiEnabled || isPython ? onExecutionComplete : void 0,
+              onRuntimeStatus: isPython ? onRuntimeStatus : void 0,
+              stopTrigger,
+              retryTrigger,
+              pythonInput
+            }
+          ) }) })
+        ] })
+      ]
+    }
+  );
 };
 
 // components/CodeShoebox.tsx
@@ -3823,7 +3868,8 @@ var CodeShoebox = ({
   sessionId = 0,
   prediction_prompt,
   debugMode = false,
-  pythonInput
+  pythonInput,
+  runHotkeys = true
 }) => {
   const [runTrigger, setRunTrigger] = useState5(0);
   const [isRunning, setIsRunning] = useState5(false);
@@ -3898,6 +3944,7 @@ var CodeShoebox = ({
           fixtureCss,
           mediaAssets,
           enableEmmet,
+          runHotkeys,
           createTypeScriptWorker,
           mockApi,
           predictionPrompt: prediction_prompt,
