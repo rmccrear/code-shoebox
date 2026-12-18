@@ -492,23 +492,23 @@ function startTypeScriptDiagnostics(createWorker, mode, onError, onReady) {
   let disposed = false;
   let generation = 0;
   let failed = false;
-  const pending = /* @__PURE__ */ new Map();
+  const pending2 = /* @__PURE__ */ new Map();
   function fail(error) {
     if (failed || disposed) return;
     failed = true;
     worker.terminate();
-    for (const request of pending.values()) {
+    for (const request of pending2.values()) {
       clearTimeout(request.timer);
       request.reject(error);
     }
-    pending.clear();
+    pending2.clear();
     onError(error);
   }
   worker.onmessage = ({ data }) => {
-    const request = pending.get(data.id);
+    const request = pending2.get(data.id);
     if (!request) return;
     clearTimeout(request.timer);
-    pending.delete(data.id);
+    pending2.delete(data.id);
     if ("error" in data) {
       request.reject(new Error(data.error));
       fail(new Error(data.error));
@@ -533,7 +533,7 @@ function startTypeScriptDiagnostics(createWorker, mode, onError, onReady) {
         try {
           const diagnostics = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => fail(new Error("TypeScript worker timed out")), 3e4);
-            pending.set(id, { resolve, reject, timer });
+            pending2.set(id, { resolve, reject, timer });
             const request = { id, mode, path, code, files };
             try {
               worker.postMessage(request);
@@ -551,11 +551,11 @@ function startTypeScriptDiagnostics(createWorker, mode, onError, onReady) {
       disposed = true;
       worker.terminate();
       worker.onmessage = worker.onerror = worker.onmessageerror = null;
-      for (const request of pending.values()) {
+      for (const request of pending2.values()) {
         clearTimeout(request.timer);
         request.resolve([]);
       }
-      pending.clear();
+      pending2.clear();
     }
   };
 }
@@ -679,8 +679,8 @@ var init_CodeMirrorCodeEditor = __esm({
             const code2 = update.state.doc.toString();
             const current2 = controller.current;
             if (current2?.file) {
-              const pending = current2.pendingLocalChanges.get(current2.file) ?? [];
-              current2.pendingLocalChanges.set(current2.file, [...pending, code2].slice(-8));
+              const pending2 = current2.pendingLocalChanges.get(current2.file) ?? [];
+              current2.pendingLocalChanges.set(current2.file, [...pending2, code2].slice(-8));
             }
             callback.current(code2);
           }
@@ -764,9 +764,9 @@ var init_CodeMirrorCodeEditor = __esm({
         current.workspaceFiles = workspaceFiles;
         current.extensions = extensions;
         current.assistanceKey = assistanceKey;
-        const pending = current.pendingLocalChanges.get(file) ?? [];
-        const echoed = pending.indexOf(code);
-        if (echoed >= 0) current.pendingLocalChanges.set(file, pending.slice(echoed + 1));
+        const pending2 = current.pendingLocalChanges.get(file) ?? [];
+        const echoed = pending2.indexOf(code);
+        if (echoed >= 0) current.pendingLocalChanges.set(file, pending2.slice(echoed + 1));
         else if (current.view.state.doc.toString() !== code) {
           current.pendingLocalChanges.delete(file);
           current.view.dispatch({
@@ -1710,6 +1710,7 @@ var KERNEL_SCRIPTS = `
         // Optional per-mode control hooks (only python defines them today).
         if (type === 'STOP' && typeof window.__STOP_MODE__ === 'function') window.__STOP_MODE__();
         if (type === 'RETRY' && typeof window.__RETRY_MODE__ === 'function') window.__RETRY_MODE__();
+        if (type === 'ASSETS' && typeof window.__ASSETS_MODE__ === 'function') window.__ASSETS_MODE__(payload);
         if (type === 'EXECUTE' && window.__RUN_MODE__) {
             const root = document.getElementById('root');
             const placeholder = document.getElementById('placeholder');
@@ -2207,8 +2208,9 @@ var FETCH_MOCK_SETUP = `
 // runtime/templates/python.ts
 var PYODIDE_VERSION = "314.0.8";
 var PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-var PYTHON_CONTENT_SECURITY_POLICY = "connect-src https://cdn.jsdelivr.net";
-var PYTHON_BOOT_TIMEOUT_MS = 3e4;
+var PYTHON_CONTENT_SECURITY_POLICY = "connect-src 'none'";
+var PYTHON_BOOT_TIMEOUT_MS = 9e4;
+var PYTHON_SNAPSHOT_RESTORE_TIMEOUT_MS = 1e4;
 var PYTHON_RUN_TIME_LIMIT_MS = 1e4;
 var PYTHON_OUTPUT_LINE_LIMIT = 5e3;
 var LINE_SEPARATOR = String.fromCharCode(8232);
@@ -2260,7 +2262,8 @@ def _cs_run(source):
     return None
 `;
 var PYTHON_WORKER_SOURCE = String.raw`
-const INDEX_URL = ${toScriptLiteral(PYODIDE_INDEX_URL)};
+// Never fetched: names the files for Pyodide; serveFile answers for them.
+const INDEX_URL = 'https://pyodide.invalid/';
 const SETUP = ${toScriptLiteral(PYTHON_SETUP_SOURCE)};
 const LINE_LIMIT = ${PYTHON_OUTPUT_LINE_LIMIT};
 let pyodide = null;
@@ -2280,13 +2283,29 @@ function emit(stream, text) {
   postMessage({ type: 'output', lines: [[stream, text]] });
 }
 
-async function boot(snapshot) {
+const importSource = (source) => import('data:text/javascript;charset=utf-8,' + encodeURIComponent(source));
+
+async function boot(snapshot, files) {
   const started = Date.now();
-  const { loadPyodide } = await import(INDEX_URL + 'pyodide.mjs');
-  const options = { indexURL: INDEX_URL, jsglobals: {} };
+  const serveFile = async (url) => {
+    const name = String((url && url.url) || url).split('/').pop();
+    if (!files[name]) return new Response('', { status: 404 });
+    return new Response(files[name], { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+  };
+  const { loadPyodide } = await importSource(files['pyodide.mjs']);
+  const { default: createPyodideModule } = await importSource(files['pyodide.asm.mjs']);
+  const options = {
+    indexURL: INDEX_URL,
+    jsglobals: {},
+    createPyodideModule,
+    lockFileContents: JSON.parse(files['pyodide-lock.json']),
+  };
   if (snapshot) options._loadSnapshot = snapshot;
   else options._makeSnapshot = true;
-  pyodide = await loadPyodide(options);
+  const realFetch = self.fetch;
+  self.fetch = serveFile;
+  try { pyodide = await loadPyodide(options); }
+  finally { self.fetch = realFetch; }
   pyodide.setStdout({ batched: (text) => emit('out', text) });
   pyodide.setStderr({ batched: (text) => emit('err', text) });
   if (!pyodide.globals.has('_cs_run')) pyodide.runPython(SETUP);
@@ -2326,7 +2345,7 @@ function run(id, code, stdin) {
 self.onmessage = (event) => {
   const data = event.data || {};
   if (data.type === 'boot') {
-    boot(data.snapshot).catch((error) => {
+    boot(data.snapshot, data.files).catch((error) => {
       postMessage({ type: 'boot-error', fromSnapshot: !!data.snapshot, message: String((error && error.message) || error) });
     });
   } else if (data.type === 'run' && pyodide) {
@@ -2338,8 +2357,11 @@ var PYTHON_RECIPE_LOGIC = String.raw`
 (function () {
   const WORKER_URL = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(${toScriptLiteral(PYTHON_WORKER_SOURCE)});
   const BOOT_TIMEOUT_MS = ${PYTHON_BOOT_TIMEOUT_MS};
+  const SNAPSHOT_RESTORE_TIMEOUT_MS = ${PYTHON_SNAPSHOT_RESTORE_TIMEOUT_MS};
   const RUN_TIME_LIMIT_MS = ${PYTHON_RUN_TIME_LIMIT_MS};
-  const LOAD_FAILED = 'Python could not load. Check that this device can reach cdn.jsdelivr.net, then click RETRY LOADING.';
+  const START_FAILED = 'Python downloaded but could not start. Click RETRY LOADING, or reload the page.';
+  const START_TIMED_OUT = 'Python downloaded but is taking too long to start on this computer. Close other tabs or programs, then click RETRY LOADING.';
+  let files = null;
   let worker = null;
   let snapshot = null;
   let snapshotBroken = false;
@@ -2355,12 +2377,12 @@ var PYTHON_RECIPE_LOGIC = String.raw`
     sendPayload('RUNTIME_STATUS', status);
   }
 
-  function fail(message) {
+  function fail(detail, message) {
     clearTimeout(bootTimer);
     if (worker) worker.terminate();
     worker = null;
-    setStatus('failed', LOAD_FAILED, message);
-    sendPayload('RUNTIME_ERROR', LOAD_FAILED);
+    setStatus('failed', message || START_FAILED, detail);
+    sendPayload('RUNTIME_ERROR', status.message);
     finishRun();
   }
 
@@ -2399,14 +2421,17 @@ var PYTHON_RECIPE_LOGIC = String.raw`
       finishRun();
       if (data.fatal) startWorker(true);
     } else if (data.type === 'boot-error') {
-      if (data.fromSnapshot && !snapshotBroken) {
-        snapshotBroken = true;
-        snapshot = null;
-        startWorker(false);
-      } else {
-        fail(data.message);
-      }
+      if (data.fromSnapshot && !snapshotBroken) abandonSnapshot();
+      else fail(data.message);
     }
+  }
+
+  // A restore that errors, crashes, or hangs must not leave Python unusable:
+  // stop using the snapshot and do a full boot instead.
+  function abandonSnapshot() {
+    snapshotBroken = true;
+    snapshot = null;
+    startWorker(false);
   }
 
   function startWorker(fromSnapshot) {
@@ -2421,29 +2446,35 @@ var PYTHON_RECIPE_LOGIC = String.raw`
       return;
     }
     worker = created;
+    const restoring = !!(fromSnapshot && snapshot && !snapshotBroken);
+    const timeoutMs = restoring ? SNAPSHOT_RESTORE_TIMEOUT_MS : BOOT_TIMEOUT_MS;
     bootTimer = setTimeout(function () {
-      if (worker === created && status.state === 'loading') fail('Timed out after ' + BOOT_TIMEOUT_MS + ' ms.');
-    }, BOOT_TIMEOUT_MS);
+      if (worker !== created || status.state !== 'loading') return;
+      if (restoring) abandonSnapshot();
+      else fail('Timed out after ' + timeoutMs + ' ms.', START_TIMED_OUT);
+    }, timeoutMs);
     created.onmessage = function (event) { if (worker === created) handle(event.data); };
     created.onerror = function (event) {
       if (worker !== created) return;
       if (event && event.preventDefault) event.preventDefault();
       const message = (event && event.message) || 'Worker error';
-      if (status.state === 'loading') fail(message);
-      else { sendPayload('RUNTIME_ERROR', 'Python stopped unexpectedly: ' + message); finishRun(); startWorker(true); }
+      if (status.state === 'loading') {
+        if (restoring) abandonSnapshot();
+        else fail(message);
+      } else { sendPayload('RUNTIME_ERROR', 'Python stopped unexpectedly: ' + message); finishRun(); startWorker(true); }
     };
-    if (fromSnapshot && snapshot && !snapshotBroken) {
+    if (restoring) {
       const copy = snapshot.slice();
-      created.postMessage({ type: 'boot', snapshot: copy }, [copy.buffer]);
+      created.postMessage({ type: 'boot', snapshot: copy, files: files }, [copy.buffer]);
     } else {
-      created.postMessage({ type: 'boot' });
+      created.postMessage({ type: 'boot', files: files });
     }
   }
 
   window.__RUN_MODE__ = function (code, root, payload) {
     return new Promise(function (resolve) {
       if (status.state !== 'ready' || !worker) {
-        sendPayload('RUNTIME_ERROR', status.state === 'failed' ? LOAD_FAILED : 'Python is still loading. Try again in a moment.');
+        sendPayload('RUNTIME_ERROR', status.state === 'failed' ? status.message : 'Python is still loading. Try again in a moment.');
         resolve();
         return;
       }
@@ -2463,11 +2494,15 @@ var PYTHON_RECIPE_LOGIC = String.raw`
   };
 
   window.__STOP_MODE__ = function () { stopRun('Program stopped.'); };
-  window.__RETRY_MODE__ = function () { if (status.state === 'failed') startWorker(true); };
+  window.__RETRY_MODE__ = function () { if (status.state === 'failed' && files) startWorker(true); };
+  // The host sends the downloaded Pyodide files once; every worker reuses them.
+  window.__ASSETS_MODE__ = function (assets) {
+    if (files) return;
+    files = assets;
+    startWorker(false);
+  };
   // Status sent before the host's port existed was lost; send it again.
   window.__ON_PORT_READY__ = function () { sendPayload('RUNTIME_STATUS', status); };
-
-  startWorker(false);
 })();
 `;
 
@@ -3317,8 +3352,113 @@ var executeCodeInSandbox = (iframeContentWindow, code, options, executionId) => 
   };
   iframeContentWindow.postMessage(message, "*");
 };
+var postSandboxAssets = (iframeContentWindow, assets) => {
+  iframeContentWindow.postMessage({ type: "ASSETS", payload: assets }, "*");
+};
 var postSandboxControl = (iframeContentWindow, type) => {
   iframeContentWindow.postMessage({ type }, "*");
+};
+
+// runtime/pythonAssets.ts
+var PYTHON_DOWNLOAD_IDLE_TIMEOUT_MS = 1e4;
+var PYTHON_DOWNLOAD_FAILED = "Python could not be downloaded. Check the internet connection and whether this network blocks cdn.jsdelivr.net, then click RETRY LOADING.";
+var TEXT_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide-lock.json"];
+var BINARY_FILES = {
+  "pyodide.asm.wasm": [0, 97, 115, 109],
+  "python_stdlib.zip": [80, 75]
+};
+var withTrailingSlash = (url) => url.endsWith("/") ? url : `${url}/`;
+var download = async (url, controller) => {
+  let timer;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => controller.abort(new Error(`${url} sent nothing for ${PYTHON_DOWNLOAD_IDLE_TIMEOUT_MS} ms`)),
+      PYTHON_DOWNLOAD_IDLE_TIMEOUT_MS
+    );
+  };
+  try {
+    touch();
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`);
+    const reader = response.body.getReader();
+    const chunks = [];
+    let length = 0;
+    for (; ; ) {
+      touch();
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      length += value.length;
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return bytes;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+var loadFromSource = async (baseUrl) => {
+  const controller = new AbortController();
+  const base = withTrailingSlash(baseUrl);
+  const text = async (name) => {
+    const content = new TextDecoder().decode(await download(base + name, controller));
+    if (!content || content.trimStart().startsWith("<")) throw new Error(`${base}${name} is not a Pyodide file`);
+    return content;
+  };
+  const binary = async (name) => {
+    const bytes = await download(base + name, controller);
+    if (!BINARY_FILES[name].every((byte, index) => bytes[index] === byte)) {
+      throw new Error(`${base}${name} is not a Pyodide file`);
+    }
+    return bytes.buffer;
+  };
+  try {
+    const [loader, module2, lock, wasm, stdlib] = await Promise.all([
+      ...TEXT_FILES.map(text),
+      binary("pyodide.asm.wasm"),
+      binary("python_stdlib.zip")
+    ]);
+    if (!loader.includes(PYODIDE_VERSION)) throw new Error(`${base} is not Pyodide ${PYODIDE_VERSION}`);
+    return {
+      "pyodide.mjs": loader,
+      "pyodide.asm.mjs": module2,
+      "pyodide-lock.json": lock,
+      "pyodide.asm.wasm": wasm,
+      "python_stdlib.zip": stdlib
+    };
+  } catch (error) {
+    controller.abort();
+    throw error;
+  }
+};
+var loadFromSources = async (sources) => {
+  const problems = [];
+  for (const source of sources) {
+    try {
+      return await loadFromSource(source);
+    } catch (error) {
+      const problem = error instanceof Error ? error.message : String(error);
+      problems.push(problem);
+      console.warn(`[CodeShoebox] Python download failed from ${source}: ${problem}`);
+    }
+  }
+  throw new Error(problems.join("; "));
+};
+var pending = /* @__PURE__ */ new Map();
+var loadPythonAssets = (fallbackUrl) => {
+  const key = fallbackUrl ?? "";
+  let assets = pending.get(key);
+  if (!assets) {
+    assets = loadFromSources([PYODIDE_INDEX_URL, ...fallbackUrl ? [fallbackUrl] : []]);
+    pending.set(key, assets);
+    assets.catch(() => pending.delete(key));
+  }
+  return assets;
 };
 
 // components/PreviewContainer.tsx
@@ -3658,7 +3798,8 @@ var OutputFrame = ({
   onRuntimeStatus,
   stopTrigger = 0,
   retryTrigger = 0,
-  pythonInput = ""
+  pythonInput = "",
+  pythonFallbackUrl
 }) => {
   const iframeRef = (0, import_react3.useRef)(null);
   const programInputId = (0, import_react3.useId)();
@@ -3714,6 +3855,22 @@ var OutputFrame = ({
   (0, import_react3.useEffect)(() => {
     kernelMessageRef.current = handleKernelMessage;
   }, [handleKernelMessage]);
+  const pythonAssetsSentRef = (0, import_react3.useRef)(false);
+  const sendPythonAssets = (0, import_react3.useCallback)(() => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    const isCurrent = () => iframeRef.current?.contentWindow === target;
+    loadPythonAssets(pythonFallbackUrl).then((assets) => {
+      if (!isCurrent()) return;
+      pythonAssetsSentRef.current = true;
+      postSandboxAssets(target, assets);
+    }, (error) => {
+      if (!isCurrent()) return;
+      const status = { state: "failed", message: PYTHON_DOWNLOAD_FAILED, detail: error.message };
+      kernelMessageRef.current({ type: "RUNTIME_STATUS", payload: status });
+      kernelMessageRef.current({ type: "RUNTIME_ERROR", payload: PYTHON_DOWNLOAD_FAILED });
+    });
+  }, [pythonFallbackUrl]);
   const runtimeStatusRef = (0, import_react3.useRef)(onRuntimeStatus);
   (0, import_react3.useEffect)(() => {
     runtimeStatusRef.current = onRuntimeStatus;
@@ -3777,9 +3934,10 @@ var OutputFrame = ({
   }, [stopTrigger, isPython]);
   (0, import_react3.useEffect)(() => {
     if (retryTrigger > 0 && isPython && iframeRef.current?.contentWindow) {
-      postSandboxControl(iframeRef.current.contentWindow, "RETRY");
+      if (pythonAssetsSentRef.current) postSandboxControl(iframeRef.current.contentWindow, "RETRY");
+      else sendPythonAssets();
     }
-  }, [retryTrigger, isPython]);
+  }, [retryTrigger, isPython, sendPythonAssets]);
   (0, import_react3.useEffect)(() => {
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage({ type: "THEME", mode: themeMode }, "*");
@@ -3804,6 +3962,10 @@ var OutputFrame = ({
     iframeRef.current.contentWindow.postMessage({ type: "INIT_PORT" }, "*", [channel.port2]);
     iframeRef.current.contentWindow.postMessage({ type: "THEME", mode: themeMode }, "*");
     iframeReadyRef.current = true;
+    if (isPython) {
+      pythonAssetsSentRef.current = false;
+      sendPythonAssets();
+    }
     const pendingRun = pendingReactRunRef.current;
     if (pendingRun) {
       pendingReactRunRef.current = null;
@@ -4345,6 +4507,7 @@ var CodingEnvironment = ({
   stopTrigger = 0,
   retryTrigger = 0,
   pythonInput,
+  pythonFallbackUrl,
   runHotkeys = true
 }) => {
   const [predictionAnswer, setPredictionAnswer] = (0, import_react10.useState)("");
@@ -4648,7 +4811,8 @@ var CodingEnvironment = ({
               onRuntimeStatus: isPython ? onRuntimeStatus : void 0,
               stopTrigger,
               retryTrigger,
-              pythonInput
+              pythonInput,
+              pythonFallbackUrl
             }
           ) }) })
         ] })
@@ -4675,6 +4839,7 @@ var CodeShoebox = ({
   prediction_prompt,
   debugMode = false,
   pythonInput,
+  pythonFallbackUrl,
   runHotkeys = true
 }) => {
   const [runTrigger, setRunTrigger] = (0, import_react11.useState)(0);
@@ -4762,7 +4927,8 @@ var CodeShoebox = ({
           onRetry: handleRetry,
           stopTrigger,
           retryTrigger,
-          pythonInput
+          pythonInput,
+          pythonFallbackUrl
         },
         sessionId
       )

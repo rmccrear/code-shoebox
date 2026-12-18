@@ -33,11 +33,11 @@ CodeShoebox is a self-contained, secure code playground component for React. Thi
 
 ## Installation
 
-The experimental **v1.0.43-c** release defaults to CodeMirror 6 without changing
+The experimental **v1.0.44-c** release defaults to CodeMirror 6 without changing
 `CodeShoebox` props. Install the compiled QA release:
 
 ```bash
-npm install github:rmccrear/code-shoebox#v1.0.43-c
+npm install github:rmccrear/code-shoebox#v1.0.44-c
 ```
 
 Keep importing `code-shoebox/styles.css`. Emmet lessons retain `enableEmmet` for
@@ -428,7 +428,8 @@ Media descriptors remain host state: they are not uploaded, added to the code en
 />
 ```
 
-- **Loading:** Python starts downloading when the component mounts. RUN CODE reads **LOADING PYTHON…** until it is ready: about 2 s with a warm browser cache, and up to ~10 s on a first visit (~6 MB from `cdn.jsdelivr.net`). If it cannot load within 30 s, the button becomes **RETRY LOADING**. School networks must allow `cdn.jsdelivr.net`.
+- **Loading:** Python starts downloading when the component mounts. RUN CODE reads **LOADING PYTHON…** until it is ready. The page downloads Pyodide once (~6 MB from `cdn.jsdelivr.net`), every Python component on the page shares it, and the browser caches it for later visits. If the download fails, or Python takes over 90 s to start after it, the button becomes **RETRY LOADING** and the console says which of the two happened. A host page with a CSP must allow `cdn.jsdelivr.net` in `connect-src`.
+- **Self-hosted fallback (optional):** Set `pythonFallbackUrl` to a folder with your own copy of the files, and it is used when jsDelivr is blocked, down, or silent for 10 s. Copy `pyodide.mjs`, `pyodide.asm.mjs`, `pyodide.asm.wasm`, `pyodide-lock.json` and `python_stdlib.zip` from the `pyodide@314.0.8` npm package; a copy of another version is rejected. Serve the files unmodified: a bundler's dev server may rewrite `.mjs` files, for example when Vite serves them from `node_modules`. On another origin, the folder must send CORS headers. Serve the files compressed if you can: they are about 13 MB uncompressed. Without the prop, only jsDelivr is tried.
 - **Input:** `input()` reads the next line of the Program input box above the console and echoes it after the prompt. Running out of lines raises `EOFError` with a hint. Input cannot be typed while a program runs.
 - **Stop and limits:** RUN CODE becomes **STOP** while a program runs. A run is also stopped after 10 seconds or 5,000 output lines. Python restarts from a memory snapshot in well under a second.
 - **Isolation:** every Run gets a fresh namespace. Learner code cannot reach browser APIs (`import js` is empty) or the network; packages such as numpy are not available.
@@ -546,6 +547,7 @@ when local CSS should apply.
 | `sessionId` | `number` | No | A unique identifier. Incrementing this forces a hard-reset of the editor. |
 | `prediction_prompt` | `string \| React.ReactNode` | No | If provided, shows immutable source in a static viewer for prediction exercises. |
 | `debugMode` | `boolean` | No | Enables verbose `[System]` logs in the console to help debug setup issues. |
+| `pythonFallbackUrl` | `string` | No | Folder with a self-hosted copy of the pinned Pyodide files, used by `python` mode when jsDelivr fails. |
 | `pythonInput` | `string` | No | Initial text of `python` mode's Program input box; each line answers one `input()` call. Learners can edit it; it is not persisted. |
 
 ## Contributing
