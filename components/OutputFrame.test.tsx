@@ -1,14 +1,22 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { executeCodeInSandbox, getSandboxHtml, postSandboxControl } from '../runtime/runner';
+import { executeCodeInSandbox, getSandboxHtml, postSandboxAssets, postSandboxControl } from '../runtime/runner';
+import { loadPythonAssets, type PythonAssets } from '../runtime/pythonAssets';
 import { OutputFrame } from './OutputFrame';
 
 vi.mock('../runtime/runner', () => ({
   getSandboxHtml: vi.fn(() => '<!doctype html><html><body></body></html>'),
   executeCodeInSandbox: vi.fn(),
+  postSandboxAssets: vi.fn(),
   postSandboxControl: vi.fn(),
   SANDBOX_ATTRIBUTES: 'allow-scripts',
+}));
+
+const pythonAssets = {} as PythonAssets;
+vi.mock('../runtime/pythonAssets', () => ({
+  loadPythonAssets: vi.fn(async () => pythonAssets),
+  PYTHON_DOWNLOAD_FAILED: 'download failed',
 }));
 
 class FakeMessagePort {
@@ -630,10 +638,44 @@ describe('OutputFrame', () => {
       expect(onExecutionComplete).toHaveBeenCalledTimes(1);
     });
 
-    it('posts STOP and RETRY when their triggers change', () => {
+    it('sends the downloaded Python files to the sandbox', async () => {
+      const { container } = renderOutputFrame({ ...pythonProps, pythonFallbackUrl: '/vendor/pyodide/' });
+      const { iframe } = loadFrame(container);
+      await act(async () => {});
+      expect(loadPythonAssets).toHaveBeenLastCalledWith('/vendor/pyodide/');
+      expect(postSandboxAssets).toHaveBeenLastCalledWith(iframe.contentWindow, pythonAssets);
+    });
+
+    it('does not download Python for other modes', () => {
+      vi.mocked(loadPythonAssets).mockClear();
+      const { container } = renderOutputFrame();
+      loadFrame(container);
+      expect(loadPythonAssets).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed download and downloads again on RETRY', async () => {
+      vi.mocked(loadPythonAssets).mockRejectedValue(new Error('blocked'));
+      vi.mocked(postSandboxAssets).mockClear();
+      const onRuntimeStatus = vi.fn();
+      const props = { ...pythonProps, themeMode: 'dark' as const, runTrigger: 0, onRuntimeStatus };
+      const { container, rerender } = renderOutputFrame(props);
+      loadFrame(container);
+      await act(async () => {});
+      expect(onRuntimeStatus).toHaveBeenLastCalledWith({ state: 'failed', message: 'download failed', detail: 'blocked' });
+      expect(postSandboxAssets).not.toHaveBeenCalled();
+
+      vi.mocked(loadPythonAssets).mockResolvedValue(pythonAssets);
+      rerender(<OutputFrame {...props} retryTrigger={1} />);
+      await act(async () => {});
+      expect(vi.mocked(postSandboxAssets).mock.calls.length).toBeGreaterThan(0);
+      expect(postSandboxControl).not.toHaveBeenCalledWith(expect.anything(), 'RETRY');
+    });
+
+    it('posts STOP and RETRY when their triggers change', async () => {
       const props = { ...pythonProps, themeMode: 'dark' as const, runTrigger: 0 };
       const { container, rerender } = renderOutputFrame(props);
       loadFrame(container);
+      await act(async () => {});
       expect(postSandboxControl).not.toHaveBeenCalled();
       rerender(<OutputFrame {...props} stopTrigger={1} />);
       expect(postSandboxControl).toHaveBeenLastCalledWith(expect.anything(), 'STOP');

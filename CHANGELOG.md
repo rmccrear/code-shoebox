@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (CodeMirror QA)
+
+- Python is downloaded once by the host page and shared by every `python`
+  component, then cached by the browser. Before, each component downloaded
+  ~6 MB again on every mount.
+- Adds the optional `pythonFallbackUrl` prop: a self-hosted copy of the Pyodide
+  files, used when jsDelivr is blocked, down, or silent for 10 s.
+- A blocked download and a slow start now show different messages. Python gets
+  90 s to start, not counting the download (was 30 s including it).
+- The python sandbox has no network access (`connect-src 'none'`). Host pages
+  with a CSP must now allow `cdn.jsdelivr.net` in their own `connect-src`.
+- A snapshot restore that hangs falls back to a full boot (ported from
+  [#34](https://github.com/rmccrear/code-shoebox/pull/34)).
+
 ## 1.0.43-c — 2026-12-09 (CodeMirror QA)
 
 - Cmd/Ctrl+S and Cmd/Ctrl+R now run the code while focus is inside the

@@ -8,12 +8,10 @@
 // `npx playwright install <name>`), plus msedge and chrome (installed branded
 // browsers, launched through Playwright's channels).
 //
-// Pyodide is served from node_modules/pyodide by intercepting the pinned
-// jsDelivr URLs, so the check needs almost no network. Exception: Playwright's
-// Firefox does not intercept ES module imports made inside a worker, so there
-// pyodide.mjs and pyodide.asm.mjs (~270 KB) still come from jsDelivr; the WASM
-// and standard library are always served locally. PYODIDE_SOURCE=cdn uses the
-// real CDN for everything.
+// The host page downloads Pyodide with the library's own loader. Its requests to
+// the pinned jsDelivr URLs are answered from node_modules/pyodide, so the check
+// needs no network. PYODIDE_SOURCE=cdn uses the real CDN. The cdn-blocked group
+// always fails jsDelivr and serves the fallback URL instead.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -67,6 +65,7 @@ const CONTENT_TYPES = {
 };
 
 // Serves the pinned Pyodide files from node_modules at their CDN URLs.
+const FALLBACK_PATH = '/__pyodide-fallback/';
 const servePyodideLocally = async (context, indexUrl, version) => {
   const pkgDir = join(root, 'node_modules', 'pyodide');
   const pkg = JSON.parse(await readFile(join(pkgDir, 'package.json'), 'utf8'));
@@ -89,7 +88,9 @@ const servePyodideLocally = async (context, indexUrl, version) => {
   return served;
 };
 
-const runScenarios = async (page, { served, log, browserName, group }) => {
+const PYODIDE_FILES = ['pyodide-lock.json', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'pyodide.mjs', 'python_stdlib.zip'];
+
+const runScenarios = async (page, { served, log, group, mountSandbox }) => {
   const sandboxFrame = () => page.frames().find((f) => f !== page.mainFrame() && !f.isDetached());
   const statuses = () => page.evaluate(() => window.__messages.filter((m) => m.type === 'RUNTIME_STATUS').map((m) => m.payload));
   const waitForReady = async (afterIndex = 0, timeout = 60000) => {
@@ -148,12 +149,7 @@ const runScenarios = async (page, { served, log, browserName, group }) => {
     assert.equal((await statuses())[0].state, 'loading');
     if (served) {
       // Proves this engine routed the worker's requests to the local files.
-      // Firefox's Playwright build can't intercept module imports in workers.
-      const required = ['pyodide.asm.wasm', 'python_stdlib.zip'];
-      if (browserName !== 'firefox') required.push('pyodide.mjs');
-      for (const file of required) {
-        assert.ok(served.includes(file), `${file} was not served locally (served: ${served.join(', ') || 'nothing'})`);
-      }
+      assert.deepEqual([...served].sort(), PYODIDE_FILES);
     }
     const { logs } = await run('import sys\nprint("hello", sys.version_info[:2])');
     assert.deepEqual(texts(logs), ['hello (3, 14)']);
@@ -279,6 +275,22 @@ const runScenarios = async (page, { served, log, browserName, group }) => {
     assert.deepEqual(texts(logs), ['restore hang recovered']);
   }, 'snapshot-hang');
 
+  await scenario('a second card reuses the first download', async () => {
+    await waitForReady();
+    await mountSandbox();
+    await waitForReady();
+    const { logs } = await run('print("second card")');
+    assert.deepEqual(texts(logs), ['second card']);
+    if (served) assert.deepEqual([...served].sort(), PYODIDE_FILES);
+  }, 'second-card');
+
+  await scenario('runs from the fallback copy when jsDelivr is blocked', async () => {
+    await waitForReady();
+    assert.deepEqual([...served].sort(), PYODIDE_FILES);
+    const { logs } = await run('import json\nprint(json.dumps({"fallback": True}))');
+    assert.deepEqual(texts(logs), ['{"fallback": true}']);
+  }, 'cdn-blocked');
+
   return timings;
 };
 
@@ -316,19 +328,24 @@ try {
       // it, a fresh page does). Each group therefore gets its own context, so
       // the recovery scenarios don't inherit the main group's workers.
       let timings;
-      for (const group of ['main', 'snapshot-error', 'snapshot-hang']) {
+      for (const group of ['main', 'snapshot-error', 'snapshot-hang', 'second-card', 'cdn-blocked']) {
         const context = await browser.newContext();
         try {
-          const served = pyodideSource === 'local' ? await servePyodideLocally(context, PYODIDE_INDEX_URL, PYODIDE_VERSION) : null;
+          const blocked = group === 'cdn-blocked';
+          if (blocked) await context.route(`${PYODIDE_INDEX_URL}**`, (route) => route.abort());
+          const served = blocked || pyodideSource === 'local'
+            ? await servePyodideLocally(context, blocked ? `${origin}${FALLBACK_PATH}` : PYODIDE_INDEX_URL, PYODIDE_VERSION)
+            : null;
           const page = await context.newPage();
           diagnostics.page = page;
           diagnostics.served = served;
-          page.on('console', (message) => { if (message.type() === 'error') log(`    [${name} console] ${message.text().slice(0, 300)}`); });
+          page.on('console', (message) => { if (message.type() === 'error' && !blocked) log(`    [${name} console] ${message.text().slice(0, 300)}`); });
           const pageErrors = [];
           page.on('pageerror', (error) => pageErrors.push(error.message));
           await page.goto(`${origin}/__python-check`);
           // Host side of the kernel contract, as OutputFrame implements it.
-          await page.evaluate(async ({ html, sandbox }) => {
+          const mountSandbox = () => page.evaluate(async ({ html, sandbox, fallbackUrl }) => {
+            window.__frame?.remove();
             window.__messages = [];
             const frame = document.createElement('iframe');
             frame.setAttribute('sandbox', sandbox);
@@ -340,9 +357,13 @@ try {
             channel.port1.onmessage = (event) => window.__messages.push({ ...event.data, at: performance.now() });
             frame.contentWindow.postMessage({ type: 'INIT_PORT' }, '*', [channel.port2]);
             window.__frame = frame;
-          }, { html: getSandboxHtml('python'), sandbox: SANDBOX_ATTRIBUTES });
+            const { loadPythonAssets } = await import('/runtime/pythonAssets.ts');
+            const { postSandboxAssets } = await import('/runtime/runner.ts');
+            postSandboxAssets(frame.contentWindow, await loadPythonAssets(fallbackUrl));
+          }, { html: getSandboxHtml('python'), sandbox: SANDBOX_ATTRIBUTES, fallbackUrl: FALLBACK_PATH });
+          await mountSandbox();
 
-          const groupTimings = await runScenarios(page, { served, log, browserName: name, group });
+          const groupTimings = await runScenarios(page, { served, log, group, mountSandbox });
           if (group === 'main') timings = groupTimings;
           assert.deepEqual(pageErrors, []);
         } catch (error) {

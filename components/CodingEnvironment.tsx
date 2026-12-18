@@ -95,6 +95,7 @@ interface CodingEnvironmentProps {
   stopTrigger?: number;
   retryTrigger?: number;
   pythonInput?: string;
+  pythonFallbackUrl?: string;
   runHotkeys?: boolean;
 }
 
@@ -123,6 +124,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   stopTrigger = 0,
   retryTrigger = 0,
   pythonInput,
+  pythonFallbackUrl,
   runHotkeys = true,
 }) => {
   const [predictionAnswer, setPredictionAnswer] = useState('');
@@ -471,6 +473,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
                 stopTrigger={stopTrigger}
                 retryTrigger={retryTrigger}
                 pythonInput={pythonInput}
+                pythonFallbackUrl={pythonFallbackUrl}
               />
             )}
           </div>

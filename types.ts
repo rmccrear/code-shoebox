@@ -105,4 +105,11 @@ export interface CodeShoeboxProps {
    * input() call. Learners can edit it; it is not persisted.
    */
   pythonInput?: string;
+  /**
+   * Base URL of a self-hosted copy of the pinned Pyodide files, used by python
+   * mode when jsDelivr is blocked or down. Must hold pyodide.mjs,
+   * pyodide.asm.mjs, pyodide.asm.wasm, pyodide-lock.json and python_stdlib.zip
+   * from the same version; a copy of another version is rejected.
+   */
+  pythonFallbackUrl?: string;
 }

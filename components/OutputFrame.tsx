@@ -1,6 +1,7 @@
 
 import React, { useEffect, useId, useRef, useState, useCallback, useMemo } from 'react';
-import { getSandboxHtml, executeCodeInSandbox, postSandboxControl, SANDBOX_ATTRIBUTES } from '../runtime/runner';
+import { getSandboxHtml, executeCodeInSandbox, postSandboxAssets, postSandboxControl, SANDBOX_ATTRIBUTES } from '../runtime/runner';
+import { loadPythonAssets, PYTHON_DOWNLOAD_FAILED } from '../runtime/pythonAssets';
 import { ThemeMode, EnvironmentMode, MockApiConfig, RuntimeStatus } from '../types';
 import { isMockApiEnabled } from '../runtime/mockApi';
 import { PreviewContainer } from './PreviewContainer';
@@ -33,6 +34,8 @@ interface OutputFrameProps {
   retryTrigger?: number;
   /** Initial Program input text for python's input() calls. */
   pythonInput?: string;
+  /** Self-hosted Pyodide used when jsDelivr fails. */
+  pythonFallbackUrl?: string;
 }
 
 export const OutputFrame: React.FC<OutputFrameProps> = ({ 
@@ -51,6 +54,7 @@ export const OutputFrame: React.FC<OutputFrameProps> = ({
   stopTrigger = 0,
   retryTrigger = 0,
   pythonInput = '',
+  pythonFallbackUrl,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const programInputId = useId();
@@ -123,6 +127,25 @@ export const OutputFrame: React.FC<OutputFrameProps> = ({
     kernelMessageRef.current = handleKernelMessage;
   }, [handleKernelMessage]);
 
+  // False until this iframe has the Pyodide files; decides what RETRY repeats.
+  const pythonAssetsSentRef = useRef(false);
+  const sendPythonAssets = useCallback(() => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    // The iframe may be gone or replaced by the time the download ends.
+    const isCurrent = () => iframeRef.current?.contentWindow === target;
+    loadPythonAssets(pythonFallbackUrl).then((assets) => {
+      if (!isCurrent()) return;
+      pythonAssetsSentRef.current = true;
+      postSandboxAssets(target, assets);
+    }, (error: Error) => {
+      if (!isCurrent()) return;
+      const status = { state: 'failed', message: PYTHON_DOWNLOAD_FAILED, detail: error.message };
+      kernelMessageRef.current({ type: 'RUNTIME_STATUS', payload: status });
+      kernelMessageRef.current({ type: 'RUNTIME_ERROR', payload: PYTHON_DOWNLOAD_FAILED });
+    });
+  }, [pythonFallbackUrl]);
+
   const runtimeStatusRef = useRef(onRuntimeStatus);
   useEffect(() => {
     runtimeStatusRef.current = onRuntimeStatus;
@@ -192,9 +215,10 @@ export const OutputFrame: React.FC<OutputFrameProps> = ({
 
   useEffect(() => {
     if (retryTrigger > 0 && isPython && iframeRef.current?.contentWindow) {
-      postSandboxControl(iframeRef.current.contentWindow, 'RETRY');
+      if (pythonAssetsSentRef.current) postSandboxControl(iframeRef.current.contentWindow, 'RETRY');
+      else sendPythonAssets();
     }
-  }, [retryTrigger, isPython]);
+  }, [retryTrigger, isPython, sendPythonAssets]);
 
   useEffect(() => {
     if (iframeRef.current?.contentWindow) {
@@ -225,6 +249,10 @@ export const OutputFrame: React.FC<OutputFrameProps> = ({
     iframeRef.current.contentWindow.postMessage({ type: 'INIT_PORT' }, '*', [channel.port2]);
     iframeRef.current.contentWindow.postMessage({ type: 'THEME', mode: themeMode }, '*');
     iframeReadyRef.current = true;
+    if (isPython) {
+      pythonAssetsSentRef.current = false;
+      sendPythonAssets();
+    }
     const pendingRun = pendingReactRunRef.current;
     if (pendingRun) {
       pendingReactRunRef.current = null;
