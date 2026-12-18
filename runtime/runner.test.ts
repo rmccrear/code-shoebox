@@ -384,18 +384,19 @@ describe('getSandboxHtml', () => {
 describe('python recipe', () => {
   const html = getSandboxHtml('python');
 
-  it('pins Pyodide and allows network access only to jsDelivr', () => {
+  it('pins Pyodide and gives the sandbox no network access', () => {
     expect(PYODIDE_INDEX_URL).toBe('https://cdn.jsdelivr.net/pyodide/v314.0.8/full/');
-    expect(html).toContain('<meta http-equiv="Content-Security-Policy" content="connect-src https://cdn.jsdelivr.net">');
+    expect(html).toContain('<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'">');
     expect(html).not.toContain('allow-same-origin');
-    // The index URL lives only inside the encoded worker source.
+    // The host page downloads Pyodide and posts the files in.
+    expect(html).not.toContain('cdn.jsdelivr.net');
     expect(html).not.toContain('<script src=');
   });
 
   it('runs Pyodide in a data: URL module worker with snapshots and no JS globals', () => {
     expect(html).toContain("'data:text/javascript;charset=utf-8,' + encodeURIComponent(");
     expect(html).toContain("{ type: 'module' }");
-    expect(PYTHON_WORKER_SOURCE).toContain("import(INDEX_URL + 'pyodide.mjs')");
+    expect(PYTHON_WORKER_SOURCE).toContain("importSource(files['pyodide.mjs'])");
     expect(PYTHON_WORKER_SOURCE).toContain('jsglobals: {}');
     expect(PYTHON_WORKER_SOURCE).toContain('_makeSnapshot = true');
     expect(PYTHON_WORKER_SOURCE).toContain('_loadSnapshot = snapshot');
@@ -403,12 +404,15 @@ describe('python recipe', () => {
   });
 
   it('defines run, stop, retry, and port hooks and reports runtime status', () => {
-    for (const hook of ['__RUN_MODE__', '__STOP_MODE__', '__RETRY_MODE__', '__ON_PORT_READY__']) {
+    for (const hook of ['__RUN_MODE__', '__STOP_MODE__', '__RETRY_MODE__', '__ASSETS_MODE__', '__ON_PORT_READY__']) {
       expect(html).toContain(`window.${hook} = function`);
     }
     expect(html).toContain("sendPayload('RUNTIME_STATUS', status)");
     expect(html).toContain('const RUN_TIME_LIMIT_MS = 10000;');
-    expect(html).toContain('const BOOT_TIMEOUT_MS = 30000;');
+    expect(html).toContain('const BOOT_TIMEOUT_MS = 90000;');
+    expect(html).toContain('const SNAPSHOT_RESTORE_TIMEOUT_MS = 10000;');
+    // A restore that errors, crashes, or hangs falls back to a full boot.
+    expect(html.match(/abandonSnapshot\(\)/g)?.length).toBeGreaterThanOrEqual(3);
     expect(PYTHON_WORKER_SOURCE).toContain('const LINE_LIMIT = 5000;');
   });
 

@@ -136,6 +136,7 @@ export const KERNEL_SCRIPTS = `
         // Optional per-mode control hooks (only python defines them today).
         if (type === 'STOP' && typeof window.__STOP_MODE__ === 'function') window.__STOP_MODE__();
         if (type === 'RETRY' && typeof window.__RETRY_MODE__ === 'function') window.__RETRY_MODE__();
+        if (type === 'ASSETS' && typeof window.__ASSETS_MODE__ === 'function') window.__ASSETS_MODE__(payload);
         if (type === 'EXECUTE' && window.__RUN_MODE__) {
             const root = document.getElementById('root');
             const placeholder = document.getElementById('placeholder');

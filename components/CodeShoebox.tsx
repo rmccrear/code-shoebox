@@ -21,6 +21,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
   prediction_prompt,
   debugMode = false,
   pythonInput,
+  pythonFallbackUrl,
   runHotkeys = true,
 }) => {
   const [runTrigger, setRunTrigger] = useState<number>(0);
@@ -121,6 +122,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
         stopTrigger={stopTrigger}
         retryTrigger={retryTrigger}
         pythonInput={pythonInput}
+        pythonFallbackUrl={pythonFallbackUrl}
       />
     </div>
   );

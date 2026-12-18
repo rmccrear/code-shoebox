@@ -1,6 +1,6 @@
 {
   "name": "code-shoebox",
-  "version": "1.0.43-c",
+  "version": "1.0.44-c",
   "type": "module",
   "description": "A client-side code playground component for React featuring CodeMirror 6 and sandboxed execution.",
   "main": "dist/export.cjs",
@@ -80,6 +80,7 @@
     "postcss": "^8.5.15",
     "postcss-selector-parser": "^6.1.2",
     "postcss-value-parser": "^4.2.0",
+    "pyodide": "314.0.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^3.4.1",

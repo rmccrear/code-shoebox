@@ -1,4 +1,5 @@
 
+import type { PythonAssets } from './pythonAssets';
 import { EnvironmentMode, EnvironmentRecipe } from "./types";
 import { BASE_HTML_WRAPPER, FORMAT_RUNTIME_VALUE_SOURCE } from "./templates/common";
 import { EXPRESS_MOCK_SETUP } from "./templates/express";
@@ -910,6 +911,11 @@ export const executeCodeInSandbox = (
 };
 
 export type SandboxControlMessage = 'STOP' | 'RETRY';
+
+/** Gives the python sandbox the Pyodide files the host page downloaded. */
+export const postSandboxAssets = (iframeContentWindow: Window, assets: PythonAssets) => {
+  iframeContentWindow.postMessage({ type: 'ASSETS', payload: assets }, '*');
+};
 
 /** Sends a run-control message to the kernel; modes without a hook ignore it. */
 export const postSandboxControl = (

@@ -12,9 +12,14 @@
 // used below are experimental, so re-test them on every bump.
 export const PYODIDE_VERSION = '314.0.8';
 export const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-export const PYTHON_CONTENT_SECURITY_POLICY = 'connect-src https://cdn.jsdelivr.net';
+// The host page downloads Pyodide (runtime/pythonAssets.ts) and posts the bytes
+// in, so the sandbox itself needs no network.
+export const PYTHON_CONTENT_SECURITY_POLICY = "connect-src 'none'";
 
-export const PYTHON_BOOT_TIMEOUT_MS = 30000;
+// Start-up only, after the download: a busy or slow computer can need over 30 s.
+export const PYTHON_BOOT_TIMEOUT_MS = 90000;
+// A snapshot restore normally takes well under 2 s; past this, do a full boot.
+export const PYTHON_SNAPSHOT_RESTORE_TIMEOUT_MS = 10000;
 export const PYTHON_RUN_TIME_LIMIT_MS = 10000;
 export const PYTHON_OUTPUT_LINE_LIMIT = 5000;
 
@@ -75,7 +80,8 @@ def _cs_run(source):
 
 /** Module worker source. Talks only to the iframe that created it. */
 export const PYTHON_WORKER_SOURCE = String.raw`
-const INDEX_URL = ${toScriptLiteral(PYODIDE_INDEX_URL)};
+// Never fetched: names the files for Pyodide; serveFile answers for them.
+const INDEX_URL = 'https://pyodide.invalid/';
 const SETUP = ${toScriptLiteral(PYTHON_SETUP_SOURCE)};
 const LINE_LIMIT = ${PYTHON_OUTPUT_LINE_LIMIT};
 let pyodide = null;
@@ -95,13 +101,29 @@ function emit(stream, text) {
   postMessage({ type: 'output', lines: [[stream, text]] });
 }
 
-async function boot(snapshot) {
+const importSource = (source) => import('data:text/javascript;charset=utf-8,' + encodeURIComponent(source));
+
+async function boot(snapshot, files) {
   const started = Date.now();
-  const { loadPyodide } = await import(INDEX_URL + 'pyodide.mjs');
-  const options = { indexURL: INDEX_URL, jsglobals: {} };
+  const serveFile = async (url) => {
+    const name = String((url && url.url) || url).split('/').pop();
+    if (!files[name]) return new Response('', { status: 404 });
+    return new Response(files[name], { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+  };
+  const { loadPyodide } = await importSource(files['pyodide.mjs']);
+  const { default: createPyodideModule } = await importSource(files['pyodide.asm.mjs']);
+  const options = {
+    indexURL: INDEX_URL,
+    jsglobals: {},
+    createPyodideModule,
+    lockFileContents: JSON.parse(files['pyodide-lock.json']),
+  };
   if (snapshot) options._loadSnapshot = snapshot;
   else options._makeSnapshot = true;
-  pyodide = await loadPyodide(options);
+  const realFetch = self.fetch;
+  self.fetch = serveFile;
+  try { pyodide = await loadPyodide(options); }
+  finally { self.fetch = realFetch; }
   pyodide.setStdout({ batched: (text) => emit('out', text) });
   pyodide.setStderr({ batched: (text) => emit('err', text) });
   if (!pyodide.globals.has('_cs_run')) pyodide.runPython(SETUP);
@@ -141,7 +163,7 @@ function run(id, code, stdin) {
 self.onmessage = (event) => {
   const data = event.data || {};
   if (data.type === 'boot') {
-    boot(data.snapshot).catch((error) => {
+    boot(data.snapshot, data.files).catch((error) => {
       postMessage({ type: 'boot-error', fromSnapshot: !!data.snapshot, message: String((error && error.message) || error) });
     });
   } else if (data.type === 'run' && pyodide) {
@@ -155,8 +177,11 @@ export const PYTHON_RECIPE_LOGIC = String.raw`
 (function () {
   const WORKER_URL = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(${toScriptLiteral(PYTHON_WORKER_SOURCE)});
   const BOOT_TIMEOUT_MS = ${PYTHON_BOOT_TIMEOUT_MS};
+  const SNAPSHOT_RESTORE_TIMEOUT_MS = ${PYTHON_SNAPSHOT_RESTORE_TIMEOUT_MS};
   const RUN_TIME_LIMIT_MS = ${PYTHON_RUN_TIME_LIMIT_MS};
-  const LOAD_FAILED = 'Python could not load. Check that this device can reach cdn.jsdelivr.net, then click RETRY LOADING.';
+  const START_FAILED = 'Python downloaded but could not start. Click RETRY LOADING, or reload the page.';
+  const START_TIMED_OUT = 'Python downloaded but is taking too long to start on this computer. Close other tabs or programs, then click RETRY LOADING.';
+  let files = null;
   let worker = null;
   let snapshot = null;
   let snapshotBroken = false;
@@ -172,12 +197,12 @@ export const PYTHON_RECIPE_LOGIC = String.raw`
     sendPayload('RUNTIME_STATUS', status);
   }
 
-  function fail(message) {
+  function fail(detail, message) {
     clearTimeout(bootTimer);
     if (worker) worker.terminate();
     worker = null;
-    setStatus('failed', LOAD_FAILED, message);
-    sendPayload('RUNTIME_ERROR', LOAD_FAILED);
+    setStatus('failed', message || START_FAILED, detail);
+    sendPayload('RUNTIME_ERROR', status.message);
     finishRun();
   }
 
@@ -216,14 +241,17 @@ export const PYTHON_RECIPE_LOGIC = String.raw`
       finishRun();
       if (data.fatal) startWorker(true);
     } else if (data.type === 'boot-error') {
-      if (data.fromSnapshot && !snapshotBroken) {
-        snapshotBroken = true;
-        snapshot = null;
-        startWorker(false);
-      } else {
-        fail(data.message);
-      }
+      if (data.fromSnapshot && !snapshotBroken) abandonSnapshot();
+      else fail(data.message);
     }
+  }
+
+  // A restore that errors, crashes, or hangs must not leave Python unusable:
+  // stop using the snapshot and do a full boot instead.
+  function abandonSnapshot() {
+    snapshotBroken = true;
+    snapshot = null;
+    startWorker(false);
   }
 
   function startWorker(fromSnapshot) {
@@ -238,29 +266,35 @@ export const PYTHON_RECIPE_LOGIC = String.raw`
       return;
     }
     worker = created;
+    const restoring = !!(fromSnapshot && snapshot && !snapshotBroken);
+    const timeoutMs = restoring ? SNAPSHOT_RESTORE_TIMEOUT_MS : BOOT_TIMEOUT_MS;
     bootTimer = setTimeout(function () {
-      if (worker === created && status.state === 'loading') fail('Timed out after ' + BOOT_TIMEOUT_MS + ' ms.');
-    }, BOOT_TIMEOUT_MS);
+      if (worker !== created || status.state !== 'loading') return;
+      if (restoring) abandonSnapshot();
+      else fail('Timed out after ' + timeoutMs + ' ms.', START_TIMED_OUT);
+    }, timeoutMs);
     created.onmessage = function (event) { if (worker === created) handle(event.data); };
     created.onerror = function (event) {
       if (worker !== created) return;
       if (event && event.preventDefault) event.preventDefault();
       const message = (event && event.message) || 'Worker error';
-      if (status.state === 'loading') fail(message);
-      else { sendPayload('RUNTIME_ERROR', 'Python stopped unexpectedly: ' + message); finishRun(); startWorker(true); }
+      if (status.state === 'loading') {
+        if (restoring) abandonSnapshot();
+        else fail(message);
+      } else { sendPayload('RUNTIME_ERROR', 'Python stopped unexpectedly: ' + message); finishRun(); startWorker(true); }
     };
-    if (fromSnapshot && snapshot && !snapshotBroken) {
+    if (restoring) {
       const copy = snapshot.slice();
-      created.postMessage({ type: 'boot', snapshot: copy }, [copy.buffer]);
+      created.postMessage({ type: 'boot', snapshot: copy, files: files }, [copy.buffer]);
     } else {
-      created.postMessage({ type: 'boot' });
+      created.postMessage({ type: 'boot', files: files });
     }
   }
 
   window.__RUN_MODE__ = function (code, root, payload) {
     return new Promise(function (resolve) {
       if (status.state !== 'ready' || !worker) {
-        sendPayload('RUNTIME_ERROR', status.state === 'failed' ? LOAD_FAILED : 'Python is still loading. Try again in a moment.');
+        sendPayload('RUNTIME_ERROR', status.state === 'failed' ? status.message : 'Python is still loading. Try again in a moment.');
         resolve();
         return;
       }
@@ -280,10 +314,14 @@ export const PYTHON_RECIPE_LOGIC = String.raw`
   };
 
   window.__STOP_MODE__ = function () { stopRun('Program stopped.'); };
-  window.__RETRY_MODE__ = function () { if (status.state === 'failed') startWorker(true); };
+  window.__RETRY_MODE__ = function () { if (status.state === 'failed' && files) startWorker(true); };
+  // The host sends the downloaded Pyodide files once; every worker reuses them.
+  window.__ASSETS_MODE__ = function (assets) {
+    if (files) return;
+    files = assets;
+    startWorker(false);
+  };
   // Status sent before the host's port existed was lost; send it again.
   window.__ON_PORT_READY__ = function () { sendPayload('RUNTIME_STATUS', status); };
-
-  startWorker(false);
 })();
 `;
