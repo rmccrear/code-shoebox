@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (CodeMirror QA)
+## 1.0.44-c — 2026-12-17 (CodeMirror QA)
 
 - Python is downloaded once by the host page and shared by every `python`
   component, then cached by the browser. Before, each component downloaded
