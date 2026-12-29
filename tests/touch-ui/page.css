@@ -1,0 +1,7 @@
+body { margin: 0; background: #fff; color: #1c2230; font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+main > h1 { margin: 0 0 12px; font-size: 24px; line-height: 1.2; }
+.choices { display: flex; gap: 8px; margin-bottom: 8px; }
+.choices button { min-height: 44px; padding: 0 14px; border: 1px solid #b9c0cc; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 15px; }
+.choices button[aria-pressed="true"] { border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+.sandbox { height: 80vh; min-height: 400px; border: 1px solid #cdd3dd; border-radius: 8px; overflow: hidden; }

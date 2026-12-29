@@ -76,7 +76,12 @@ export interface EditorProps {
   theme?: ThemeMode;
 }
 
+/** 'auto' turns the touch layout on for touch screens; 'always' forces it on. */
+export type TouchUi = 'auto' | 'always' | 'off';
+
 export interface CodeShoeboxProps {
+  /** Prototype: phone layout, coding key row and larger touch targets. Defaults to 'off'. */
+  touchUi?: TouchUi;
   /** Optional browser worker factory. CodeMirror invokes it only for editable TS/TSX lessons. */
   createTypeScriptWorker?: () => Worker;
   code: string;

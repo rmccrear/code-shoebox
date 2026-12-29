@@ -23,6 +23,7 @@
     "build": "tsup export.ts --format cjs,esm --dts --clean && node scripts/build-typescript-worker.mjs && node scripts/build-styles.mjs",
     "test:html-stylesheets": "node scripts/check-html-stylesheets.mjs",
     "test:python": "node scripts/check-python-mode.mjs",
+    "test:touch": "node scripts/check-touch-ui.mjs",
     "test:styles": "node scripts/check-style-isolation.mjs",
     "compare:editors": "node scripts/compare-editors.mjs",
     "build:demo": "vite build --outDir .demo-site",

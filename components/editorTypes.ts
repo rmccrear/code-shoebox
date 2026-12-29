@@ -11,4 +11,6 @@ export interface CodeEditorProps {
   activeFile?: string;
   enableEmmet?: boolean;
   readOnly?: boolean;
+  /** Touch typing aids. 'keys' also shows the coding key row. */
+  touch?: 'off' | 'on' | 'keys';
 }

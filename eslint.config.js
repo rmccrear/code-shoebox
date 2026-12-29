@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-  { ignores: ['dist', '.demo-site', 'node_modules', '.agents', '.claude', 'plans', 'scripts'] },
+  { ignores: ['dist', '.demo-site', '.touch-ui', 'node_modules', '.agents', '.claude', 'plans', 'scripts'] },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

@@ -11,6 +11,8 @@ import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import type { CodeEditorProps } from './editorTypes';
 import { codeMirrorKeys } from './codeMirrorKeys';
+import { plainPunctuation } from './touchKeys';
+import { TouchKeyRow } from './TouchKeyRow';
 import type { startTypeScriptDiagnostics } from './codeMirrorTypeScript';
 
 const emptyWorkspace: Readonly<Record<string,string>> = {};
@@ -51,7 +53,8 @@ interface Controller {
 }
 
 export const CodeMirrorCodeEditor: React.FC<CodeEditorProps> = props => {
-  const { code, onChange, activeFile, environmentMode, themeMode, readOnly = false, enableEmmet = false, createTypeScriptWorker, workspaceFiles } = props;
+  const { code, onChange, activeFile, environmentMode, themeMode, readOnly = false, enableEmmet = false, createTypeScriptWorker, workspaceFiles, touch = 'off' } = props;
+  const isTouch = touch !== 'off';
   const parent = useRef<HTMLDivElement>(null);
   const controller = useRef<Controller | null>(null);
   const callback = useRef(onChange);
@@ -68,6 +71,7 @@ export const CodeMirrorCodeEditor: React.FC<CodeEditorProps> = props => {
 
   const extensions = useMemo(() => [
     codeMirrorKeys,
+    ...(isTouch ? [plainPunctuation] : []),
     basicSetup,
     typeSupport.of([]),
     emmetSupport.of([]),
@@ -78,13 +82,13 @@ export const CodeMirrorCodeEditor: React.FC<CodeEditorProps> = props => {
     EditorView.editable.of(!readOnly),
     EditorView.contentAttributes.of({ 'aria-label': 'Code editor' }),
     EditorView.theme({
-      '&': { height: '100%', fontSize: '14px', backgroundColor: themeMode === 'dark' ? '#1e1e1e' : '#fffffe' },
+      '&': { height: '100%', fontSize: isTouch ? '16px' : '14px', backgroundColor: themeMode === 'dark' ? '#1e1e1e' : '#fffffe' },
       '.cm-scroller': { overflow: 'auto', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', lineHeight: '24px' },
       '.cm-content': { padding: '16px 0', textAlign: 'left' },
       '.cm-gutters': { backgroundColor: themeMode === 'dark' ? '#1e1e1e' : '#fffffe', border: 'none' },
     }, { dark: themeMode === 'dark' }),
     ...(themeMode === 'dark' ? [oneDark] : []),
-  ], [activeFile, environmentMode, readOnly, themeMode, emmetSupport, typeSupport]);
+  ], [activeFile, environmentMode, readOnly, themeMode, emmetSupport, typeSupport, isTouch]);
 
   useEffect(() => {
     const listener = EditorView.updateListener.of(update => {
@@ -165,7 +169,8 @@ export const CodeMirrorCodeEditor: React.FC<CodeEditorProps> = props => {
         const nextState = saved ?? EditorState.create({ doc: code, extensions: config });
         current.view.setState(nextState.update({ effects: [StateEffect.reconfigure.of(config), ...assistance] }).state);
         current.file = file;
-        current.view.focus();
+        // On a touch screen, focus would open the keyboard over the lesson.
+        if (!isTouch) current.view.focus();
       } else {
         current.view.dispatch({ effects: [StateEffect.reconfigure.of(config), ...assistance] });
       }
@@ -186,7 +191,17 @@ export const CodeMirrorCodeEditor: React.FC<CodeEditorProps> = props => {
         annotations: [externalChange.of(true), Transaction.addToHistory.of(false)],
       });
     }
-  }, [activeFile, code, extensions, path, wantsEmmet, emmetSupport, wantsTypeChecking, typeSupport, workspaceFiles]);
+  }, [activeFile, code, extensions, path, wantsEmmet, emmetSupport, wantsTypeChecking, typeSupport, workspaceFiles, isTouch]);
 
-  return <div ref={parent} data-editor-backend="codemirror" className="h-full w-full overflow-hidden" />;
+  // A page inside another page's frame can't tell where the keyboard is, so the
+  // key row goes above the code there instead of hiding behind the keyboard.
+  const isFramed = window.self !== window.top;
+  return (
+    <div className={`h-full w-full flex overflow-hidden ${isFramed ? 'flex-col-reverse' : 'flex-col'}`}>
+      <div ref={parent} data-editor-backend="codemirror" className="flex-1 min-h-0 w-full overflow-hidden" />
+      {touch === 'keys' && !readOnly && (
+        <TouchKeyRow getView={() => controller.current?.view} path={path} themeMode={themeMode} />
+      )}
+    </div>
+  );
 };
