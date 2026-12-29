@@ -348,6 +348,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
     <div
       ref={rootRef}
       data-touch={isTouch ? (isPhone ? 'phone' : 'tablet') : undefined}
+      data-docked={isDocked || undefined}
       style={isDocked ? { position: 'fixed', left: 0, right: 0, top: aboveKeyboard.top, height: aboveKeyboard.height, zIndex: 2000 } : undefined}
       onKeyDownCapture={runHotkeys ? handleRunHotkey : undefined}
       className={`flex-1 flex flex-col overflow-hidden ${themeMode === 'dark' ? 'bg-[#1e1e1e]' : 'bg-white'}`}
@@ -374,7 +375,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
         // While docked, losing focus moves the toolbar out from under the finger
         // before the tap lands, so taps here must not take focus.
         onMouseDown={isDocked ? (event) => event.preventDefault() : undefined}
-        className={`h-12 px-4 border-b flex items-center justify-between ${themeMode === 'dark' ? 'bg-[#1e1e1e] border-white/10 text-gray-400' : 'bg-white border-gray-100'}`}>
+        className={`h-12 ${isPhone ? 'px-2' : 'px-4'} border-b flex items-center justify-between ${themeMode === 'dark' ? 'bg-[#1e1e1e] border-white/10 text-gray-400' : 'bg-white border-gray-100'}`}>
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
           {!isPhone && <FileCode className="h-4 w-4 shrink-0 text-blue-500" />}
           {isPhone ? paneSwitch : isTabbedMode ? fileTabs : (
@@ -419,7 +420,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
               onClick={runtimeStatus.state === 'failed' ? onRetry : undefined}
               disabled={runtimeStatus.state === 'loading'}
               variant="primary"
-              className={`${isTouch ? 'h-10' : 'h-8'} !px-5 text-xs font-bold shadow-lg shadow-blue-500/20`}
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={runtimeStatus.state === 'loading'
                 ? <LoaderCircle className="animate-spin" size={14}/>
                 : <RotateCcw size={14}/>}
@@ -430,7 +431,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
             <Button
               onClick={onStop}
               variant="primary"
-              className={`${isTouch ? 'h-10' : 'h-8'} !px-5 text-xs font-bold shadow-lg shadow-blue-500/20`}
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={<Square size={14}/>}
             >
               STOP
@@ -441,7 +442,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
               disabled={(isRunning && !mockApiEnabled) || !isPredictionFulfilled}
               title={runHotkeys ? `Run code (${getRunHotkeyHint()})` : undefined}
               variant="primary"
-              className={`${isTouch ? 'h-10' : 'h-8'} !px-5 text-xs font-bold shadow-lg shadow-blue-500/20`}
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={isRunning ? <CheckCircle2 className="animate-pulse" size={14}/> : <Play size={14}/>}
             >
               {isRunning ? (mockApiEnabled ? 'RUN AGAIN' : 'RUNNING...') : 'RUN CODE'}
