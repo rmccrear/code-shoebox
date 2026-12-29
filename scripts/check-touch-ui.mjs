@@ -52,6 +52,10 @@ const tapEnd = async (page, text) => {
   const box = await line.boundingBox();
   await page.touchscreen.tap(box.x + box.width - 4, box.y + 12);
 };
+const assertFullScreen = async (page, height, message) => {
+  const box = await page.locator('[data-docked]').boundingBox();
+  assert.ok(Math.abs(box.y) < 2 && Math.abs(box.height - height) < 2, `${message} (${box.y}, ${box.height})`);
+};
 const shot = (page, name) => page.screenshot({ path: `${out}${name}.png` });
 const phone = { width: 393, height: 659 };
 const tablet = { width: 1180, height: 820 };
@@ -95,8 +99,32 @@ const run = {
     await page.getByText('Hello, Grace!').waitFor();
     assert.equal(await row.count(), 0, 'keyboard closes on Run');
     await shot(page, 'phone-after-output');
+    await assertFullScreen(page, phone.height, 'Run stays full screen');
     await page.getByRole('button', { name: 'Code', exact: true }).tap();
     assert.ok(await page.locator('.cm-content').isVisible());
+    await assertFullScreen(page, phone.height, 'Code stays full screen');
+    assert.equal(await row.count(), 0, 'Code leaves the keyboard closed');
+    await shot(page, 'phone-after-code');
+    await tapEnd(page, 'const students');
+    await row.waitFor();
+    await assertFullScreen(page, phone.height - KEYBOARD, 'typing again fits above the keyboard');
+    await page.getByRole('button', { name: 'Output', exact: true }).tap();
+    await row.waitFor({ state: 'detached' });
+    await assertFullScreen(page, phone.height, 'Output stays full screen');
+    const close = page.getByRole('button', { name: 'Close full screen' });
+    await close.tap();
+    await page.locator('[data-docked]').waitFor({ state: 'detached' });
+    assert.equal(await close.count(), 0);
+    assert.ok(await page.getByText('Hello, Grace!').isVisible(), 'closing keeps the pane');
+    await page.getByRole('button', { name: 'Code', exact: true }).tap();
+    assert.equal(await page.locator('[data-docked]').count(), 0, 'Code alone does not reopen full screen');
+    // Closing while typing also puts the keyboard away.
+    await tapEnd(page, 'const students');
+    await row.waitFor();
+    await close.tap();
+    await page.locator('[data-docked]').waitFor({ state: 'detached' });
+    assert.equal(await row.count(), 0, 'closing puts the keyboard away');
+    await shot(page, 'phone-after-close');
   },
   async phonePage() {
     const page = await open(phone, 'touch=always&lesson=page&theme=dark');
@@ -122,7 +150,12 @@ const run = {
     const after = await divider.boundingBox();
     assert.ok(after.x - before.x > 100, `divider follows a finger (${after.x - before.x}px)`);
     await tapEnd(page, '<title>');
+    await page.locator('[data-docked]').waitFor();
     await shot(page, 'tablet-after-typing');
+    assert.equal(await page.getByRole('button', { name: 'Close full screen' }).count(), 0);
+    await page.getByRole('button', { name: 'RUN CODE' }).tap();
+    await page.evaluate(() => document.activeElement.blur());
+    await page.locator('[data-docked]').waitFor({ state: 'detached' });
   },
 };
 run.detection = async () => {

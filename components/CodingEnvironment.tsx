@@ -12,7 +12,8 @@ import {
   Monitor,
   RotateCcw,
   Smartphone,
-  Square
+  Square,
+  X
 } from 'lucide-react';
 import { ReadOnlyCodeViewer } from './ReadOnlyCodeViewer';
 import { MediaPanel } from './MediaPanel';
@@ -145,7 +146,15 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   const { isTouch, canSwitch, isPhone, aboveKeyboard } = useTouchWorkspace(rootRef, touchUi);
   const [phonePane, setPhonePane] = useState<'code' | 'output'>('code');
   const [isTyping, setIsTyping] = useState(false);
-  const isDocked = isTouch && isTyping && aboveKeyboard !== null;
+  const isTypingAboveKeyboard = isTouch && isTyping && aboveKeyboard !== null;
+  // On a phone, typing opens a full-screen view that outlasts the keyboard, so
+  // Run and Output don't drop the student back into the page. The X closes it.
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  useEffect(() => {
+    if (!isPhone) setIsFullScreen(false);
+    else if (isTypingAboveKeyboard) setIsFullScreen(true);
+  }, [isPhone, isTypingAboveKeyboard]);
+  const isDocked = isTypingAboveKeyboard || (isPhone && isFullScreen);
   // An iPad with a hardware keyboard has no on-screen keyboard, so it needs no
   // key row. A framed page can't tell, so it always gets one.
   const showKeys = isTouch && isTyping && (isPhone || aboveKeyboard !== null || window.self !== window.top);
@@ -236,14 +245,26 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
     }
   };
 
+  const closeKeyboard = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+
+  const showPhonePane = (pane: 'code' | 'output') => {
+    if (pane === 'output') closeKeyboard();
+    setPhonePane(pane);
+  };
+
   const handleRunClick = () => {
     if (predictionPrompt) setIsPredictionLocked(true);
-    if (isPhone) {
-      // Close the keyboard and show the result.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      setPhonePane('output');
-    }
+    if (isPhone) showPhonePane('output');
     onRun();
+  };
+
+  const closeFullScreen = () => {
+    closeKeyboard();
+    setIsFullScreen(false);
+    // The page can scroll behind the full-screen view, so come back to the sandbox.
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'nearest' }));
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -304,7 +325,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
           key={pane}
           type="button"
           aria-pressed={phonePane === pane}
-          onClick={() => setPhonePane(pane)}
+          onClick={() => showPhonePane(pane)}
           className={`h-9 px-4 rounded-md text-sm font-medium ${phonePane === pane
             ? (themeMode === 'dark' ? 'bg-gray-600 text-white' : 'bg-white shadow-sm text-blue-600')
             : 'opacity-60'}`}
@@ -349,7 +370,10 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
       ref={rootRef}
       data-touch={isTouch ? (isPhone ? 'phone' : 'tablet') : undefined}
       data-docked={isDocked || undefined}
-      style={isDocked ? { position: 'fixed', left: 0, right: 0, top: aboveKeyboard.top, height: aboveKeyboard.height, zIndex: 2000 } : undefined}
+      style={isDocked ? {
+        position: 'fixed', left: 0, right: 0, zIndex: 2000,
+        ...(aboveKeyboard ?? { top: 0, bottom: 0 }),
+      } : undefined}
       onKeyDownCapture={runHotkeys ? handleRunHotkey : undefined}
       className={`flex-1 flex flex-col overflow-hidden ${themeMode === 'dark' ? 'bg-[#1e1e1e]' : 'bg-white'}`}
     >
@@ -384,7 +408,17 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
         </div>
         
         <div className={`flex items-center ${isPhone ? 'gap-2' : 'gap-4'}`}>
-          {canSwitch && (
+          {isPhone && isDocked ? (
+            <button
+              type="button"
+              onClick={closeFullScreen}
+              aria-label="Close full screen"
+              title="Close full screen"
+              className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100"
+            >
+              <X size={20} />
+            </button>
+          ) : canSwitch && (
             <button
               type="button"
               onClick={() => chooseTouchLayout(isTouch ? 'desktop' : 'touch')}
