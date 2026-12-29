@@ -285,12 +285,12 @@ export const ServerOutput: React.FC<ServerOutputProps> = ({
     };
   }, [isLoading, pendingRequest, runtimeError, addSystemLog]);
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handlePointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     setIsDragging(true);
   };
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
+  const handlePointerMove = useCallback((e: PointerEvent) => {
     if (!isDragging || !containerRef.current) return;
     const containerRect = containerRef.current.getBoundingClientRect();
     const relativeY = e.clientY - containerRect.top;
@@ -298,21 +298,24 @@ export const ServerOutput: React.FC<ServerOutputProps> = ({
     setConsoleHeight(Math.max(30, Math.min(containerRect.height * 0.8, newHeight)));
   }, [isDragging]);
 
-  const handleMouseUp = useCallback(() => setIsDragging(false), []);
+  const handlePointerUp = useCallback(() => setIsDragging(false), []);
 
   useEffect(() => {
     if (isDragging) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerUp);
     } else {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     }
     return () => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
+        window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, handlePointerMove, handlePointerUp]);
 
   // For visual "Ready" state, we check if we have results or if we are idle
   const isReady = runTrigger > 0;
@@ -362,7 +365,7 @@ export const ServerOutput: React.FC<ServerOutputProps> = ({
                     </div>
                 ) : <div className="h-full flex flex-col items-center justify-center opacity-20"><Server className="w-12 h-12 mb-2" /><p>Server Standby</p></div>}
             </div>
-            <div onMouseDown={handleMouseDown} className={`h-3 shrink-0 flex items-center justify-center cursor-row-resize ${themeMode === 'dark' ? 'bg-[#252526] text-gray-600 border-t border-b border-black/20' : 'bg-gray-100 text-gray-400 border-t border-b border-gray-200'}`}><GripHorizontal className="w-3 h-3" /></div>
+            <div onPointerDown={handlePointerDown} className={`h-3 touch-none shrink-0 flex items-center justify-center cursor-row-resize ${themeMode === 'dark' ? 'bg-[#252526] text-gray-600 border-t border-b border-black/20' : 'bg-gray-100 text-gray-400 border-t border-b border-gray-200'}`}><GripHorizontal className="w-3 h-3" /></div>
             <div style={{ height: consoleHeight }} className="shrink-0 min-h-0"><Console logs={logs} onClear={clearConsole} themeMode={themeMode} /></div>
             <iframe 
                 key={`server-${environmentMode}`}

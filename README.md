@@ -33,11 +33,11 @@ CodeShoebox is a self-contained, secure code playground component for React. Thi
 
 ## Installation
 
-The experimental **v1.0.44-c** release defaults to CodeMirror 6 without changing
+The experimental **v1.0.45-c** release defaults to CodeMirror 6 without changing
 `CodeShoebox` props. Install the compiled QA release:
 
 ```bash
-npm install github:rmccrear/code-shoebox#v1.0.44-c
+npm install github:rmccrear/code-shoebox#v1.0.45-c
 ```
 
 Keep importing `code-shoebox/styles.css`. Emmet lessons retain `enableEmmet` for
@@ -541,6 +541,7 @@ when local CSS should apply.
 | `mediaAssets` | `readonly MediaAsset[]` | No | Host-authored image/audio/video descriptors shown read-only in `html-js-css-media`; the first 3 are displayed. |
 | `enableEmmet` | `boolean` | No | Enables Emmet abbreviation completions in editable HTML models; defaults to `false`. |
 | `runHotkeys` | `boolean` | No | Cmd/Ctrl+S and Cmd/Ctrl+R run the code while focus is inside the component, replacing the browser's save dialog and reload; defaults to `true`. Shift+Cmd/Ctrl+R still reloads. |
+| `touchUi` | `'auto' \| 'always' \| 'off'` | No | Prototype. Phone layout (Code and Output take turns), a coding key row above the on-screen keyboard, and larger touch targets. `'auto'` applies it when touch is the main input (`pointer: coarse`), never by screen size, and shows learners with a touchscreen a switch that is remembered on the device. CodeMirror editor only; defaults to `'off'`. While the on-screen keyboard is open the sandbox covers the visible page and its root has `data-docked`; on a phone it stays full screen after the keyboard closes, until the learner taps the X; if an ancestor creates a stacking context, raise that ancestor above your own fixed bars with `:has([data-docked])`. |
 | `mockApi` | `MockApiConfig` | No | Host-authored mock routes for `fetch` and `html-js-fetch`; supplying this also enables mocking in `react-app`. Routes remain outside learner code and persistence. |
 | `theme` | `Theme` | Yes | An object defining the color palette. See `theme.ts` for structure. |
 | `themeMode` | `'light' \| 'dark'` | Yes | Toggles the UI and editor between light and dark visual styles. |

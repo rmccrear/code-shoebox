@@ -23,6 +23,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
   pythonInput,
   pythonFallbackUrl,
   runHotkeys = true,
+  touchUi = 'off',
 }) => {
   const [runTrigger, setRunTrigger] = useState<number>(0);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -110,6 +111,7 @@ export const CodeShoebox: React.FC<CodeShoeboxProps> = ({
         mediaAssets={mediaAssets}
         enableEmmet={enableEmmet}
         runHotkeys={runHotkeys}
+        touchUi={touchUi}
         createTypeScriptWorker={createTypeScriptWorker}
         mockApi={mockApi}
         predictionPrompt={prediction_prompt}

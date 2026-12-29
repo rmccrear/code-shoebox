@@ -9,8 +9,11 @@ import {
   GripVertical,
   GripHorizontal,
   LoaderCircle,
+  Monitor,
   RotateCcw,
-  Square
+  Smartphone,
+  Square,
+  X
 } from 'lucide-react';
 import { ReadOnlyCodeViewer } from './ReadOnlyCodeViewer';
 import { MediaPanel } from './MediaPanel';
@@ -20,7 +23,9 @@ import { OutputFrame } from './OutputFrame';
 import { ServerOutput } from './ServerOutput';
 import { Button } from './Button';
 import { isRunHotkey, getRunHotkeyHint } from './runHotkeys';
-import { ThemeMode, EnvironmentMode, MediaAsset, MockApiConfig, RuntimeStatus } from '../types';
+import { useTouchWorkspace } from './useTouchWorkspace';
+import { chooseTouchLayout } from './touchPreference';
+import { ThemeMode, TouchUi, EnvironmentMode, MediaAsset, MockApiConfig, RuntimeStatus } from '../types';
 import {
   HTML_CSS_FILE_NAMES,
   HTML_JS_FILE_NAMES,
@@ -97,6 +102,7 @@ interface CodingEnvironmentProps {
   pythonInput?: string;
   pythonFallbackUrl?: string;
   runHotkeys?: boolean;
+  touchUi?: TouchUi;
 }
 
 export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({ 
@@ -126,6 +132,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   pythonInput,
   pythonFallbackUrl,
   runHotkeys = true,
+  touchUi = 'off',
 }) => {
   const [predictionAnswer, setPredictionAnswer] = useState('');
   const [isPredictionLocked, setIsPredictionLocked] = useState(false);
@@ -135,6 +142,22 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
   const [sendTrigger, setSendTrigger] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { isTouch, canSwitch, isPhone, aboveKeyboard } = useTouchWorkspace(rootRef, touchUi);
+  const [phonePane, setPhonePane] = useState<'code' | 'output'>('code');
+  const [isTyping, setIsTyping] = useState(false);
+  const isTypingAboveKeyboard = isTouch && isTyping && aboveKeyboard !== null;
+  // On a phone, typing opens a full-screen view that outlasts the keyboard, so
+  // Run and Output don't drop the student back into the page. The X closes it.
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  useEffect(() => {
+    if (!isPhone) setIsFullScreen(false);
+    else if (isTypingAboveKeyboard) setIsFullScreen(true);
+  }, [isPhone, isTypingAboveKeyboard]);
+  const isDocked = isTypingAboveKeyboard || (isPhone && isFullScreen);
+  // An iPad with a hardware keyboard has no on-screen keyboard, so it needs no
+  // key row. A framed page can't tell, so it always gets one.
+  const showKeys = isTouch && isTyping && (isPhone || aboveKeyboard !== null || window.self !== window.top);
   const isPredictionFulfilled = !predictionPrompt || predictionAnswer.trim().length > 0;
   const isPredictionSourceMode = !!predictionPrompt || isPredictionLocked;
   const mockApiEnabled = isMockApiEnabled(environmentMode, mockApi);
@@ -222,17 +245,34 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
     }
   };
 
+  const closeKeyboard = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+
+  const showPhonePane = (pane: 'code' | 'output') => {
+    if (pane === 'output') closeKeyboard();
+    setPhonePane(pane);
+  };
+
   const handleRunClick = () => {
     if (predictionPrompt) setIsPredictionLocked(true);
+    if (isPhone) showPhonePane('output');
     onRun();
   };
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const closeFullScreen = () => {
+    closeKeyboard();
+    setIsFullScreen(false);
+    // The page can scroll behind the full-screen view, so come back to the sandbox.
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     setIsDragging(true);
   };
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
+  const handlePointerMove = useCallback((e: PointerEvent) => {
     if (!isDragging || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const newRatio = layout === 'horizontal'
@@ -241,21 +281,24 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
     setEditorRatio(Math.max(0.2, Math.min(0.8, newRatio)));
   }, [isDragging, layout]);
 
-  const handleMouseUp = useCallback(() => setIsDragging(false), []);
+  const handlePointerUp = useCallback(() => setIsDragging(false), []);
 
   useEffect(() => {
     if (isDragging) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerUp);
     } else {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     }
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, handlePointerMove, handlePointerUp]);
 
   const isServerMode = environmentMode.startsWith('express') || environmentMode.startsWith('hono');
   const isPython = environmentMode === 'python';
@@ -275,13 +318,67 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
     handleRunClick();
   };
 
+  const paneSwitch = (
+    <div className={`flex p-0.5 rounded-lg ${themeMode === 'dark' ? 'bg-white/10' : 'bg-gray-100'}`}>
+      {(['code', 'output'] as const).map((pane) => (
+        <button
+          key={pane}
+          type="button"
+          aria-pressed={phonePane === pane}
+          onClick={() => showPhonePane(pane)}
+          className={`h-9 px-4 rounded-md text-sm font-medium ${phonePane === pane
+            ? (themeMode === 'dark' ? 'bg-gray-600 text-white' : 'bg-white shadow-sm text-blue-600')
+            : 'opacity-60'}`}
+        >
+          {pane === 'code' ? 'Code' : 'Output'}
+        </button>
+      ))}
+    </div>
+  );
+
+  const fileTabs = (
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap">
+        {visibleTabs.map((tab) => {
+          const isMediaTab = tab === 'media';
+          const isApiServerTab = tab === 'api-server';
+          const isFixtureFile = hasDomFixtures && tab !== 'script.js';
+          const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
+          const tabLabel = isMediaTab ? 'Media' : isApiServerTab ? 'API Server' : tab;
+          return (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setActiveTab(tab)}
+            title={isMediaTab ? 'Read-only media' : isApiServerTab ? 'Read-only mock API' : isFixtureFile ? 'Fixed fixture' : undefined}
+            aria-pressed={selectedTab === tab}
+            className={`${isTouch ? 'px-3 h-9 text-sm' : 'px-2 py-1 text-xs'} rounded font-mono font-medium transition-colors ${
+              selectedTab === tab
+                ? (themeMode === 'dark' ? 'bg-white/10 text-blue-400' : 'bg-blue-50 text-blue-600')
+                : 'opacity-50 hover:opacity-80'
+            }`}
+          >
+            {tabLabel}
+            {isReadOnlyTab && <Lock aria-hidden="true" className="ml-1 inline h-3 w-3" />}
+          </button>
+          );
+        })}
+      </div>
+  );
+
   return (
     <div
+      ref={rootRef}
+      data-touch={isTouch ? (isPhone ? 'phone' : 'tablet') : undefined}
+      data-docked={isDocked || undefined}
+      style={isDocked ? {
+        position: 'fixed', left: 0, right: 0, zIndex: 2000,
+        ...(aboveKeyboard ?? { top: 0, bottom: 0 }),
+      } : undefined}
       onKeyDownCapture={runHotkeys ? handleRunHotkey : undefined}
       className={`flex-1 flex flex-col overflow-hidden ${themeMode === 'dark' ? 'bg-[#1e1e1e]' : 'bg-white'}`}
     >
       {/* Prediction UI */}
-      {predictionPrompt && (
+      {predictionPrompt && !isDocked && (
         <div className={`p-4 border-b flex gap-4 ${themeMode === 'dark' ? 'bg-[#252526] border-white/10' : 'bg-blue-50 border-blue-100'}`}>
           <div className="flex-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-purple-500 mb-2">Knowledge Check</h3>
@@ -298,44 +395,42 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
       )}
 
       {/* Toolbar */}
-      <div className={`h-12 px-4 border-b flex items-center justify-between ${themeMode === 'dark' ? 'bg-[#1e1e1e] border-white/10 text-gray-400' : 'bg-white border-gray-100'}`}>
+      <div
+        // While docked, losing focus moves the toolbar out from under the finger
+        // before the tap lands, so taps here must not take focus.
+        onMouseDown={isDocked ? (event) => event.preventDefault() : undefined}
+        className={`h-12 ${isPhone ? 'px-2' : 'px-4'} border-b flex items-center justify-between ${themeMode === 'dark' ? 'bg-[#1e1e1e] border-white/10 text-gray-400' : 'bg-white border-gray-100'}`}>
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-          <FileCode className="h-4 w-4 shrink-0 text-blue-500" />
-          {isTabbedMode ? (
-            <div className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap">
-              {visibleTabs.map((tab) => {
-                const isMediaTab = tab === 'media';
-                const isApiServerTab = tab === 'api-server';
-                const isFixtureFile = hasDomFixtures && tab !== 'script.js';
-                const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
-                const tabLabel = isMediaTab ? 'Media' : isApiServerTab ? 'API Server' : tab;
-                return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  title={isMediaTab ? 'Read-only media' : isApiServerTab ? 'Read-only mock API' : isFixtureFile ? 'Fixed fixture' : undefined}
-                  aria-pressed={selectedTab === tab}
-                  className={`px-2 py-1 rounded text-xs font-mono font-medium transition-colors ${
-                    selectedTab === tab
-                      ? (themeMode === 'dark' ? 'bg-white/10 text-blue-400' : 'bg-blue-50 text-blue-600')
-                      : 'opacity-50 hover:opacity-80'
-                  }`}
-                >
-                  {tabLabel}
-                  {isReadOnlyTab && <Lock aria-hidden="true" className="ml-1 inline h-3 w-3" />}
-                </button>
-                );
-              })}
-            </div>
-          ) : (
+          {!isPhone && <FileCode className="h-4 w-4 shrink-0 text-blue-500" />}
+          {isPhone ? paneSwitch : isTabbedMode ? fileTabs : (
             <span className="text-xs font-mono font-medium hidden sm:inline">{getDisplayFilename(environmentMode)}</span>
           )}
         </div>
         
-        <div className="flex items-center gap-4">
+        <div className={`flex items-center ${isPhone ? 'gap-2' : 'gap-4'}`}>
+          {isPhone && isDocked ? (
+            <button
+              type="button"
+              onClick={closeFullScreen}
+              aria-label="Close full screen"
+              title="Close full screen"
+              className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100"
+            >
+              <X size={20} />
+            </button>
+          ) : canSwitch && (
+            <button
+              type="button"
+              onClick={() => chooseTouchLayout(isTouch ? 'desktop' : 'touch')}
+              aria-label={isTouch ? 'Use desktop layout' : 'Use touch layout'}
+              title={isTouch ? 'Use desktop layout' : 'Use touch layout'}
+              className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100"
+            >
+              {isTouch ? <Monitor size={18} /> : <Smartphone size={18} />}
+            </button>
+          )}
           {/* Enhanced Layout Switcher */}
-          <div className="flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5">
+          {!isPhone && <div className="flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5">
             <button 
               onClick={() => setLayout('horizontal')} 
               title="Split View (Side by Side)"
@@ -352,14 +447,14 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
               <Rows size={12}/>
               <span className="hidden md:inline">Stacked</span>
             </button>
-          </div>
-          
+          </div>}
+
           {isPython && runtimeStatus.state !== 'ready' ? (
             <Button
               onClick={runtimeStatus.state === 'failed' ? onRetry : undefined}
               disabled={runtimeStatus.state === 'loading'}
               variant="primary"
-              className="h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20"
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={runtimeStatus.state === 'loading'
                 ? <LoaderCircle className="animate-spin" size={14}/>
                 : <RotateCcw size={14}/>}
@@ -370,7 +465,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
             <Button
               onClick={onStop}
               variant="primary"
-              className="h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20"
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={<Square size={14}/>}
             >
               STOP
@@ -381,7 +476,7 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
               disabled={(isRunning && !mockApiEnabled) || !isPredictionFulfilled}
               title={runHotkeys ? `Run code (${getRunHotkeyHint()})` : undefined}
               variant="primary"
-              className="h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20"
+              className={`${isTouch ? 'h-10' : 'h-8'} ${isPhone ? '!px-3' : '!px-5'} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`}
               icon={isRunning ? <CheckCircle2 className="animate-pulse" size={14}/> : <Play size={14}/>}
             >
               {isRunning ? (mockApiEnabled ? 'RUN AGAIN' : 'RUNNING...') : 'RUN CODE'}
@@ -390,9 +485,25 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
         </div>
       </div>
 
+      {isPhone && isTabbedMode && phonePane === 'code' && (
+        <div
+          onMouseDown={isDocked ? (event) => event.preventDefault() : undefined}
+          className={`shrink-0 px-2 py-1 border-b ${themeMode === 'dark' ? 'border-white/10 text-gray-400' : 'border-gray-100'}`}>
+          {fileTabs}
+        </div>
+      )}
+
       {/* Editor & Output Workspace */}
-      <div ref={containerRef} className={`flex-1 flex overflow-hidden ${layout === 'horizontal' ? 'flex-row' : 'flex-col'}`}>
-        <div style={{ [layout === 'horizontal' ? 'width' : 'height']: `${editorRatio * 100}%` }} className="relative flex flex-col min-w-0 min-h-0">
+      <div ref={containerRef} className={`relative flex-1 min-h-0 flex overflow-hidden ${layout === 'horizontal' ? 'flex-row' : 'flex-col'}`}>
+        <div
+          onFocus={() => setIsTyping(true)}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsTyping(false); }}
+          style={isPhone ? undefined : { [layout === 'horizontal' ? 'width' : 'height']: `${editorRatio * 100}%` }}
+          className={isPhone
+            // Both panes keep their size, so the output frame can measure itself while hidden.
+            ? `absolute inset-0 flex flex-col ${phonePane === 'code' ? '' : 'invisible'}`
+            : 'relative flex flex-col min-w-0 min-h-0'}
+        >
           {reactAppBundleError ? (
             <div
               role="alert"
@@ -431,19 +542,23 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
                 createTypeScriptWorker={createTypeScriptWorker}
                 workspaceFiles={files ?? undefined}
                 readOnly={hasDomFixtures && selectedFile !== 'script.js'}
+                touch={!isTouch ? 'off' : showKeys ? 'keys' : 'on'}
               />
             </React.Suspense>
           )}
         </div>
 
         <div 
-          onMouseDown={handleMouseDown} 
-          className={`flex items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === 'horizontal' ? 'w-1.5 cursor-col-resize' : 'h-1.5 cursor-row-resize'} ${themeMode === 'dark' ? 'bg-black/40' : 'bg-gray-100'}`}
+          onPointerDown={handlePointerDown} 
+          data-testid="pane-divider"
+          className={`${isPhone ? 'hidden' : 'flex'} touch-none items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === 'horizontal' ? `${isTouch ? 'w-5' : 'w-1.5'} cursor-col-resize` : `${isTouch ? 'h-5' : 'h-1.5'} cursor-row-resize`} ${themeMode === 'dark' ? 'bg-black/40' : 'bg-gray-100'}`}
         >
           {layout === 'horizontal' ? <GripVertical size={10} className="opacity-20"/> : <GripHorizontal size={10} className="opacity-20"/>}
         </div>
 
-        <div style={{ [layout === 'horizontal' ? 'width' : 'height']: `${(1 - editorRatio) * 100}%` }} className={`relative flex flex-col min-w-0 min-h-0 ${isDragging ? 'pointer-events-none' : ''}`}>
+        <div
+          style={isPhone ? undefined : { [layout === 'horizontal' ? 'width' : 'height']: `${(1 - editorRatio) * 100}%` }}
+          className={`${isPhone ? `absolute inset-0 flex flex-col ${phonePane === 'output' ? '' : 'invisible'}` : 'relative flex flex-col min-w-0 min-h-0'} ${isDragging ? 'pointer-events-none' : ''}`}>
           <div className="flex-1 p-2 md:p-3 overflow-hidden">
             {isServerMode ? (
               <ServerOutput 

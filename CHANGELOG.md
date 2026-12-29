@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.45-c — 2026-12-28 (CodeMirror QA)
+
+- Adds the optional `touchUi` prop, a layout for phones and tablets
+  ([#37](https://github.com/rmccrear/code-shoebox/pull/37)). It is `'off'` by
+  default; `'auto'` applies it when touch is the main input and gives learners
+  with a touchscreen a switch that is remembered on the device.
+- On a phone, Code and Output take turns. Typing opens a full-screen view that
+  stays through Run and Output until the learner taps the X.
+- A row of coding keys sits above the on-screen keyboard, and smart quotes and
+  dashes become plain ones.
+- While it covers the page the root has `data-docked`, so a host can raise it
+  above its own fixed bars.
+- For everyone: the pane dividers can be dragged by touch as well as by mouse.
+
 ## 1.0.44-c — 2026-12-17 (CodeMirror QA)
 
 - Python is downloaded once by the host page and shared by every `python`
