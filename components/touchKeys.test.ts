@@ -5,8 +5,12 @@ import { closeBrackets } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { plainPunctuation, symbolsForPath, typeSymbol } from './touchKeys';
 
+// jsdom has no text layout, and CodeMirror measures on the next animation frame.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+
 let view: EditorView;
 const open = (doc: string, readOnly = false) => {
+  view?.destroy();
   view = new EditorView({
     doc,
     selection: { anchor: doc.length },
