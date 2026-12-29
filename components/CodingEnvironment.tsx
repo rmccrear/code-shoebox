@@ -9,7 +9,9 @@ import {
   GripVertical,
   GripHorizontal,
   LoaderCircle,
+  Monitor,
   RotateCcw,
+  Smartphone,
   Square
 } from 'lucide-react';
 import { ReadOnlyCodeViewer } from './ReadOnlyCodeViewer';
@@ -21,6 +23,7 @@ import { ServerOutput } from './ServerOutput';
 import { Button } from './Button';
 import { isRunHotkey, getRunHotkeyHint } from './runHotkeys';
 import { useTouchWorkspace } from './useTouchWorkspace';
+import { chooseTouchLayout } from './touchPreference';
 import { ThemeMode, TouchUi, EnvironmentMode, MediaAsset, MockApiConfig, RuntimeStatus } from '../types';
 import {
   HTML_CSS_FILE_NAMES,
@@ -139,11 +142,13 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { isTouch, isPhone, aboveKeyboard } = useTouchWorkspace(rootRef, touchUi);
+  const { isTouch, canSwitch, isPhone, aboveKeyboard } = useTouchWorkspace(rootRef, touchUi);
   const [phonePane, setPhonePane] = useState<'code' | 'output'>('code');
   const [isTyping, setIsTyping] = useState(false);
   const isDocked = isTouch && isTyping && aboveKeyboard !== null;
-  const showKeys = isTouch && isTyping;
+  // An iPad with a hardware keyboard has no on-screen keyboard, so it needs no
+  // key row. A framed page can't tell, so it always gets one.
+  const showKeys = isTouch && isTyping && (isPhone || aboveKeyboard !== null || window.self !== window.top);
   const isPredictionFulfilled = !predictionPrompt || predictionAnswer.trim().length > 0;
   const isPredictionSourceMode = !!predictionPrompt || isPredictionLocked;
   const mockApiEnabled = isMockApiEnabled(environmentMode, mockApi);
@@ -377,7 +382,18 @@ export const CodingEnvironment: React.FC<CodingEnvironmentProps> = ({
           )}
         </div>
         
-        <div className="flex items-center gap-4">
+        <div className={`flex items-center ${isPhone ? 'gap-2' : 'gap-4'}`}>
+          {canSwitch && (
+            <button
+              type="button"
+              onClick={() => chooseTouchLayout(isTouch ? 'desktop' : 'touch')}
+              aria-label={isTouch ? 'Use desktop layout' : 'Use touch layout'}
+              title={isTouch ? 'Use desktop layout' : 'Use touch layout'}
+              className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100"
+            >
+              {isTouch ? <Monitor size={18} /> : <Smartphone size={18} />}
+            </button>
+          )}
           {/* Enhanced Layout Switcher */}
           {!isPhone && <div className="flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5">
             <button 

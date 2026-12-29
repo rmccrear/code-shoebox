@@ -30,7 +30,7 @@ const lessons: Record<string, { label: string; mode: EnvironmentMode; task: stri
 const params = new URLSearchParams(window.location.search);
 
 function Trial() {
-  const [touchUi, setTouchUi] = useState<TouchUi>(params.get('touch') === 'off' ? 'off' : 'always');
+  const [touchUi, setTouchUi] = useState<TouchUi>((params.get('touch') as TouchUi | null) ?? 'always');
   const [lesson, setLesson] = useState(params.get('lesson') === 'page' ? 'page' : 'console');
   const [codes, setCodes] = useState<Record<string, string>>({});
   const { mode, task, code } = lessons[lesson];

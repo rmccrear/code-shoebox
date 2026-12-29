@@ -76,7 +76,7 @@ export interface EditorProps {
   theme?: ThemeMode;
 }
 
-/** 'auto' turns the touch layout on for touch screens; 'always' forces it on. */
+/** 'auto' uses the touch layout when touch is the main input, and lets the learner switch; 'always' forces it on. */
 export type TouchUi = 'auto' | 'always' | 'off';
 
 export interface CodeShoeboxProps {

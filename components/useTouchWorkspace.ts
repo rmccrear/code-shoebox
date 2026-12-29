@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import type { TouchUi } from '../types';
+import { useTouchPreference } from './touchPreference';
 
 /** Below this width the editor and output take turns instead of sharing the space. */
 export const PHONE_WIDTH = 640;
@@ -9,17 +10,16 @@ const MIN_KEYBOARD_HEIGHT = 150;
 export interface TouchWorkspace {
   /** Touch sizes, key row and no automatic focus. */
   isTouch: boolean;
+  /** Whether to offer the switch between the touch and desktop layouts. */
+  canSwitch: boolean;
   /** One pane at a time. */
   isPhone: boolean;
   /** Visible area left above the on-screen keyboard, or null while it is closed. */
   aboveKeyboard: { top: number; height: number } | null;
 }
 
-const isCoarse = () => typeof window.matchMedia === 'function'
-  && window.matchMedia('(pointer: coarse)').matches;
-
 export function useTouchWorkspace(ref: RefObject<HTMLElement | null>, touchUi: TouchUi): TouchWorkspace {
-  const isTouch = touchUi === 'always' || (touchUi === 'auto' && isCoarse());
+  const { isTouch, canSwitch } = useTouchPreference(touchUi);
   const [isPhone, setIsPhone] = useState(() => isTouch && window.innerWidth < PHONE_WIDTH);
   const [aboveKeyboard, setAboveKeyboard] = useState<TouchWorkspace['aboveKeyboard']>(null);
 
@@ -58,5 +58,5 @@ export function useTouchWorkspace(ref: RefObject<HTMLElement | null>, touchUi: T
     };
   }, [isTouch]);
 
-  return { isTouch, isPhone: isTouch && isPhone, aboveKeyboard };
+  return { isTouch, canSwitch, isPhone: isTouch && isPhone, aboveKeyboard: isTouch ? aboveKeyboard : null };
 }

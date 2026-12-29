@@ -125,6 +125,26 @@ const run = {
     await shot(page, 'tablet-after-typing');
   },
 };
+run.detection = async () => {
+  // Phone: automatic, and the switch goes both ways.
+  const page = await open(phone, 'touch=auto');
+  const root = page.locator('[data-touch]');
+  await page.locator('[data-touch="phone"]').waitFor();
+  await shot(page, 'phone-auto');
+  await page.getByRole('button', { name: 'Use desktop layout' }).tap();
+  assert.equal(await root.count(), 0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Use touch layout' }).waitFor();
+  assert.equal(await root.count(), 0, 'choice survives a reload');
+  await page.getByRole('button', { name: 'Use touch layout' }).tap();
+  await page.locator('[data-touch="phone"]').waitFor();
+  // A narrow window on a laptop is not touch.
+  const laptop = await browser.newPage({ viewport: phone });
+  await laptop.goto('http://localhost:5199/?touch=auto');
+  await laptop.locator('.cm-content').waitFor();
+  assert.equal(await laptop.locator('[data-touch]').count(), 0);
+  assert.equal(await laptop.getByRole('button', { name: 'Use touch layout' }).count(), 0);
+};
 const results = await Promise.allSettled(Object.entries(run).map(async ([name, test]) => { await test(); return name; }));
 await browser.close();
 await server.close();
