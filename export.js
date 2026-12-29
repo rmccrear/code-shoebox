@@ -1,8 +1,8 @@
 // components/CodeShoebox.tsx
-import { useState as useState5, useMemo as useMemo4, useEffect as useEffect4, useRef as useRef4 } from "react";
+import { useState as useState6, useMemo as useMemo4, useEffect as useEffect5, useRef as useRef4 } from "react";
 
 // components/CodingEnvironment.tsx
-import React5, { useState as useState4, useEffect as useEffect3, useRef as useRef3, useCallback as useCallback3, useMemo as useMemo3 } from "react";
+import React5, { useState as useState5, useEffect as useEffect4, useRef as useRef3, useCallback as useCallback3, useMemo as useMemo3 } from "react";
 import {
   Play,
   CheckCircle2,
@@ -13,8 +13,11 @@ import {
   GripVertical,
   GripHorizontal as GripHorizontal3,
   LoaderCircle,
+  Monitor,
   RotateCcw,
-  Square
+  Smartphone,
+  Square,
+  X
 } from "lucide-react";
 
 // components/ReadOnlyCodeViewer.tsx
@@ -3175,33 +3178,36 @@ var OutputFrame = ({
     if (isStaticHtmlMode) executeCodeInSandbox(iframeRef.current.contentWindow, code);
     if (debugMode) addSystemLog("Channel Ports initialized.");
   };
-  const handleMouseDown = (e) => {
+  const handlePointerDown = (e) => {
     e.preventDefault();
     setIsDragging(true);
   };
-  const handleMouseMove = useCallback((e) => {
+  const handlePointerMove = useCallback((e) => {
     if (!isDragging || !containerRef.current) return;
     const containerRect = containerRef.current.getBoundingClientRect();
     const relativeY = e.clientY - containerRect.top;
     const newHeight = containerRect.height - relativeY;
     setConsoleHeight(Math.max(30, Math.min(containerRect.height * 0.8, newHeight)));
   }, [isDragging]);
-  const handleMouseUp = useCallback(() => setIsDragging(false), []);
+  const handlePointerUp = useCallback(() => setIsDragging(false), []);
   useEffect(() => {
     if (isDragging) {
-      window.addEventListener("mousemove", handleMouseMove);
-      window.addEventListener("mouseup", handleMouseUp);
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerUp);
       document.body.style.cursor = "row-resize";
     } else {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
       document.body.style.cursor = "";
     }
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, handlePointerMove, handlePointerUp]);
   return /* @__PURE__ */ jsx7(
     PreviewContainer,
     {
@@ -3224,8 +3230,8 @@ var OutputFrame = ({
         !isHeadless && !isStaticHtmlMode && /* @__PURE__ */ jsx7(
           "div",
           {
-            onMouseDown: handleMouseDown,
-            className: `h-3 shrink-0 flex items-center justify-center cursor-row-resize z-10 hover:bg-blue-500 hover:text-white transition-colors ${themeMode === "dark" ? "bg-[#252526] text-gray-600 border-t border-b border-black/20" : "bg-gray-100 text-gray-400 border-t border-b border-gray-200"}`,
+            onPointerDown: handlePointerDown,
+            className: `h-3 touch-none shrink-0 flex items-center justify-center cursor-row-resize z-10 hover:bg-blue-500 hover:text-white transition-colors ${themeMode === "dark" ? "bg-[#252526] text-gray-600 border-t border-b border-black/20" : "bg-gray-100 text-gray-400 border-t border-b border-gray-200"}`,
             children: /* @__PURE__ */ jsx7(GripHorizontal, { className: "w-3 h-3" })
           }
         ),
@@ -3477,31 +3483,34 @@ var ServerOutput = ({
       }
     };
   }, [isLoading, pendingRequest, runtimeError, addSystemLog]);
-  const handleMouseDown = (e) => {
+  const handlePointerDown = (e) => {
     e.preventDefault();
     setIsDragging(true);
   };
-  const handleMouseMove = useCallback2((e) => {
+  const handlePointerMove = useCallback2((e) => {
     if (!isDragging || !containerRef.current) return;
     const containerRect = containerRef.current.getBoundingClientRect();
     const relativeY = e.clientY - containerRect.top;
     const newHeight = containerRect.height - relativeY;
     setConsoleHeight(Math.max(30, Math.min(containerRect.height * 0.8, newHeight)));
   }, [isDragging]);
-  const handleMouseUp = useCallback2(() => setIsDragging(false), []);
+  const handlePointerUp = useCallback2(() => setIsDragging(false), []);
   useEffect2(() => {
     if (isDragging) {
-      window.addEventListener("mousemove", handleMouseMove);
-      window.addEventListener("mouseup", handleMouseUp);
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerUp);
     } else {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     }
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, handlePointerMove, handlePointerUp]);
   const isReady = runTrigger > 0;
   return /* @__PURE__ */ jsxs7("div", { className: "flex flex-col h-full w-full gap-2", children: [
     /* @__PURE__ */ jsxs7("div", { className: `flex items-center gap-2 p-2 rounded-md border transition-colors ${themeMode === "dark" ? "bg-[#252526] border-white/10" : "bg-white border-gray-200"}`, children: [
@@ -3550,7 +3559,7 @@ var ServerOutput = ({
         /* @__PURE__ */ jsx8(Server, { className: "w-12 h-12 mb-2" }),
         /* @__PURE__ */ jsx8("p", { children: "Server Standby" })
       ] }) }),
-      /* @__PURE__ */ jsx8("div", { onMouseDown: handleMouseDown, className: `h-3 shrink-0 flex items-center justify-center cursor-row-resize ${themeMode === "dark" ? "bg-[#252526] text-gray-600 border-t border-b border-black/20" : "bg-gray-100 text-gray-400 border-t border-b border-gray-200"}`, children: /* @__PURE__ */ jsx8(GripHorizontal2, { className: "w-3 h-3" }) }),
+      /* @__PURE__ */ jsx8("div", { onPointerDown: handlePointerDown, className: `h-3 touch-none shrink-0 flex items-center justify-center cursor-row-resize ${themeMode === "dark" ? "bg-[#252526] text-gray-600 border-t border-b border-black/20" : "bg-gray-100 text-gray-400 border-t border-b border-gray-200"}`, children: /* @__PURE__ */ jsx8(GripHorizontal2, { className: "w-3 h-3" }) }),
       /* @__PURE__ */ jsx8("div", { style: { height: consoleHeight }, className: "shrink-0 min-h-0", children: /* @__PURE__ */ jsx8(Console, { logs, onClear: clearConsole, themeMode }) }),
       /* @__PURE__ */ jsx8(
         "iframe",
@@ -3576,6 +3585,92 @@ var isRunHotkey = (event) => {
 };
 var isApplePlatform = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 var getRunHotkeyHint = () => isApplePlatform() ? "\u2318S or \u2318R" : "Ctrl+S or Ctrl+R";
+
+// components/useTouchWorkspace.ts
+import { useEffect as useEffect3, useState as useState4 } from "react";
+
+// components/touchPreference.ts
+import { useSyncExternalStore } from "react";
+var STORAGE_KEY = "cs_touch_layout";
+var listeners = /* @__PURE__ */ new Set();
+var memoryChoice = null;
+var matches = (query) => typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+var isTouchFirst = () => matches("(pointer: coarse)");
+var hasTouch = () => matches("(any-pointer: coarse)");
+var readChoice = () => {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === "touch" || saved === "desktop") return saved;
+  } catch {
+  }
+  return memoryChoice;
+};
+function chooseTouchLayout(choice) {
+  memoryChoice = choice;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, choice);
+  } catch {
+  }
+  listeners.forEach((listener) => listener());
+}
+function subscribe(listener) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  const query = typeof window.matchMedia === "function" ? window.matchMedia("(pointer: coarse)") : null;
+  query?.addEventListener?.("change", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+    query?.removeEventListener?.("change", listener);
+  };
+}
+function resolveTouch(touchUi) {
+  if (touchUi !== "auto") return touchUi === "always";
+  const choice = hasTouch() ? readChoice() : null;
+  return choice ? choice === "touch" : isTouchFirst();
+}
+function useTouchPreference(touchUi) {
+  const isTouch = useSyncExternalStore(subscribe, () => resolveTouch(touchUi), () => false);
+  const canSwitch = useSyncExternalStore(subscribe, () => touchUi === "auto" && hasTouch(), () => false);
+  return { isTouch, canSwitch };
+}
+
+// components/useTouchWorkspace.ts
+var PHONE_WIDTH = 640;
+var MIN_KEYBOARD_HEIGHT = 150;
+function useTouchWorkspace(ref, touchUi) {
+  const { isTouch, canSwitch } = useTouchPreference(touchUi);
+  const [isPhone, setIsPhone] = useState4(() => isTouch && window.innerWidth < PHONE_WIDTH);
+  const [aboveKeyboard, setAboveKeyboard] = useState4(null);
+  useEffect3(() => {
+    const element = ref.current;
+    if (!isTouch || !element || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setIsPhone(entry.contentRect.width < PHONE_WIDTH);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, isTouch]);
+  useEffect3(() => {
+    const viewport = window.visualViewport;
+    if (!isTouch || !viewport) return;
+    const update = () => {
+      const open = viewport.scale < 1.05 && window.innerHeight - viewport.height > MIN_KEYBOARD_HEIGHT;
+      setAboveKeyboard((previous) => {
+        if (!open) return null;
+        return previous?.top === viewport.offsetTop && previous.height === viewport.height ? previous : { top: viewport.offsetTop, height: viewport.height };
+      });
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, [isTouch]);
+  return { isTouch, canSwitch, isPhone: isTouch && isPhone, aboveKeyboard: isTouch ? aboveKeyboard : null };
+}
 
 // runtime/fileBundle.ts
 var HTML_CSS_FILE_NAMES = ["index.html", "style.css"];
@@ -3673,7 +3768,7 @@ var getCodeLanguage = (mode, filename) => {
   return "javascript";
 };
 var READY_STATUS = { state: "ready" };
-var CodeEditor = React5.lazy(() => import("./CodeEditor-23XZTZYI.js").then((module) => ({
+var CodeEditor = React5.lazy(() => import("./CodeEditor-SAJJSCWS.js").then((module) => ({
   default: module.CodeEditor
 })));
 var CodingEnvironment = ({
@@ -3702,15 +3797,28 @@ var CodingEnvironment = ({
   retryTrigger = 0,
   pythonInput,
   pythonFallbackUrl,
-  runHotkeys = true
+  runHotkeys = true,
+  touchUi = "off"
 }) => {
-  const [predictionAnswer, setPredictionAnswer] = useState4("");
-  const [isPredictionLocked, setIsPredictionLocked] = useState4(false);
-  const [layout, setLayout] = useState4("horizontal");
-  const [editorRatio, setEditorRatio] = useState4(0.5);
-  const [isDragging, setIsDragging] = useState4(false);
-  const [sendTrigger, setSendTrigger] = useState4(0);
+  const [predictionAnswer, setPredictionAnswer] = useState5("");
+  const [isPredictionLocked, setIsPredictionLocked] = useState5(false);
+  const [layout, setLayout] = useState5("horizontal");
+  const [editorRatio, setEditorRatio] = useState5(0.5);
+  const [isDragging, setIsDragging] = useState5(false);
+  const [sendTrigger, setSendTrigger] = useState5(0);
   const containerRef = useRef3(null);
+  const rootRef = useRef3(null);
+  const { isTouch, canSwitch, isPhone, aboveKeyboard } = useTouchWorkspace(rootRef, touchUi);
+  const [phonePane, setPhonePane] = useState5("code");
+  const [isTyping, setIsTyping] = useState5(false);
+  const isTypingAboveKeyboard = isTouch && isTyping && aboveKeyboard !== null;
+  const [isFullScreen, setIsFullScreen] = useState5(false);
+  useEffect4(() => {
+    if (!isPhone) setIsFullScreen(false);
+    else if (isTypingAboveKeyboard) setIsFullScreen(true);
+  }, [isPhone, isTypingAboveKeyboard]);
+  const isDocked = isTypingAboveKeyboard || isPhone && isFullScreen;
+  const showKeys = isTouch && isTyping && (isPhone || aboveKeyboard !== null || window.self !== window.top);
   const isPredictionFulfilled = !predictionPrompt || predictionAnswer.trim().length > 0;
   const isPredictionSourceMode = !!predictionPrompt || isPredictionLocked;
   const mockApiEnabled = isMockApiEnabled(environmentMode, mockApi);
@@ -3751,7 +3859,7 @@ var CodingEnvironment = ({
     ];
   }, [editableBundleFileNames, bundleModeConfig, environmentMode, mockApiEnabled, hasDomFixtures, fixtureHtml, fixtureCss]);
   const isTabbedMode = visibleTabs.length > 1;
-  const [activeTab, setActiveTab] = useState4(
+  const [activeTab, setActiveTab] = useState5(
     editableBundleFileNames?.[0] ?? "script.js"
   );
   const selectedTab = visibleTabs.includes(activeTab) ? activeTab : visibleTabs[0];
@@ -3761,7 +3869,7 @@ var CodingEnvironment = ({
     if (environmentMode === "react-app") return null;
     return bundleModeConfig ? parseFileBundle(code, bundleModeConfig.files) : null;
   }, [reactAppBundle, environmentMode, bundleModeConfig, code]);
-  useEffect3(() => {
+  useEffect4(() => {
     if (!visibleTabs.includes(activeTab)) setActiveTab(visibleTabs[0]);
   }, [activeTab, visibleTabs]);
   const editorCode = isEditableBundleMode && files && selectedFile ? files[selectedFile] : hasDomFixtures && selectedFile === "index.html" ? fixtureHtml ?? "" : hasDomFixtures && selectedFile === "style.css" ? fixtureCss ?? "" : code;
@@ -3779,34 +3887,50 @@ var CodingEnvironment = ({
       onChange(next);
     }
   };
+  const closeKeyboard = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+  const showPhonePane = (pane) => {
+    if (pane === "output") closeKeyboard();
+    setPhonePane(pane);
+  };
   const handleRunClick = () => {
     if (predictionPrompt) setIsPredictionLocked(true);
+    if (isPhone) showPhonePane("output");
     onRun();
   };
-  const handleMouseDown = (e) => {
+  const closeFullScreen = () => {
+    closeKeyboard();
+    setIsFullScreen(false);
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: "nearest" }));
+  };
+  const handlePointerDown = (e) => {
     e.preventDefault();
     setIsDragging(true);
   };
-  const handleMouseMove = useCallback3((e) => {
+  const handlePointerMove = useCallback3((e) => {
     if (!isDragging || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const newRatio = layout === "horizontal" ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
     setEditorRatio(Math.max(0.2, Math.min(0.8, newRatio)));
   }, [isDragging, layout]);
-  const handleMouseUp = useCallback3(() => setIsDragging(false), []);
-  useEffect3(() => {
+  const handlePointerUp = useCallback3(() => setIsDragging(false), []);
+  useEffect4(() => {
     if (isDragging) {
-      window.addEventListener("mousemove", handleMouseMove);
-      window.addEventListener("mouseup", handleMouseUp);
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerUp);
     } else {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     }
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, handlePointerMove, handlePointerUp]);
   const isServerMode = environmentMode.startsWith("express") || environmentMode.startsWith("hono");
   const isPython = environmentMode === "python";
   const handleRunHotkey = (event) => {
@@ -3821,13 +3945,56 @@ var CodingEnvironment = ({
     if (isRunning && !mockApiEnabled || !isPredictionFulfilled) return;
     handleRunClick();
   };
+  const paneSwitch = /* @__PURE__ */ jsx9("div", { className: `flex p-0.5 rounded-lg ${themeMode === "dark" ? "bg-white/10" : "bg-gray-100"}`, children: ["code", "output"].map((pane) => /* @__PURE__ */ jsx9(
+    "button",
+    {
+      type: "button",
+      "aria-pressed": phonePane === pane,
+      onClick: () => showPhonePane(pane),
+      className: `h-9 px-4 rounded-md text-sm font-medium ${phonePane === pane ? themeMode === "dark" ? "bg-gray-600 text-white" : "bg-white shadow-sm text-blue-600" : "opacity-60"}`,
+      children: pane === "code" ? "Code" : "Output"
+    },
+    pane
+  )) });
+  const fileTabs = /* @__PURE__ */ jsx9("div", { className: "flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap", children: visibleTabs.map((tab) => {
+    const isMediaTab = tab === "media";
+    const isApiServerTab = tab === "api-server";
+    const isFixtureFile = hasDomFixtures && tab !== "script.js";
+    const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
+    const tabLabel = isMediaTab ? "Media" : isApiServerTab ? "API Server" : tab;
+    return /* @__PURE__ */ jsxs8(
+      "button",
+      {
+        type: "button",
+        onClick: () => setActiveTab(tab),
+        title: isMediaTab ? "Read-only media" : isApiServerTab ? "Read-only mock API" : isFixtureFile ? "Fixed fixture" : void 0,
+        "aria-pressed": selectedTab === tab,
+        className: `${isTouch ? "px-3 h-9 text-sm" : "px-2 py-1 text-xs"} rounded font-mono font-medium transition-colors ${selectedTab === tab ? themeMode === "dark" ? "bg-white/10 text-blue-400" : "bg-blue-50 text-blue-600" : "opacity-50 hover:opacity-80"}`,
+        children: [
+          tabLabel,
+          isReadOnlyTab && /* @__PURE__ */ jsx9(Lock2, { "aria-hidden": "true", className: "ml-1 inline h-3 w-3" })
+        ]
+      },
+      tab
+    );
+  }) });
   return /* @__PURE__ */ jsxs8(
     "div",
     {
+      ref: rootRef,
+      "data-touch": isTouch ? isPhone ? "phone" : "tablet" : void 0,
+      "data-docked": isDocked || void 0,
+      style: isDocked ? {
+        position: "fixed",
+        left: 0,
+        right: 0,
+        zIndex: 2e3,
+        ...aboveKeyboard ?? { top: 0, bottom: 0 }
+      } : void 0,
       onKeyDownCapture: runHotkeys ? handleRunHotkey : void 0,
       className: `flex-1 flex flex-col overflow-hidden ${themeMode === "dark" ? "bg-[#1e1e1e]" : "bg-white"}`,
       children: [
-        predictionPrompt && /* @__PURE__ */ jsx9("div", { className: `p-4 border-b flex gap-4 ${themeMode === "dark" ? "bg-[#252526] border-white/10" : "bg-blue-50 border-blue-100"}`, children: /* @__PURE__ */ jsxs8("div", { className: "flex-1", children: [
+        predictionPrompt && !isDocked && /* @__PURE__ */ jsx9("div", { className: `p-4 border-b flex gap-4 ${themeMode === "dark" ? "bg-[#252526] border-white/10" : "bg-blue-50 border-blue-100"}`, children: /* @__PURE__ */ jsxs8("div", { className: "flex-1", children: [
           /* @__PURE__ */ jsx9("h3", { className: "text-xs font-bold uppercase tracking-wider text-purple-500 mb-2", children: "Knowledge Check" }),
           /* @__PURE__ */ jsx9("div", { className: "text-sm opacity-80 mb-3", children: predictionPrompt }),
           /* @__PURE__ */ jsx9(
@@ -3841,174 +4008,209 @@ var CodingEnvironment = ({
             }
           )
         ] }) }),
-        /* @__PURE__ */ jsxs8("div", { className: `h-12 px-4 border-b flex items-center justify-between ${themeMode === "dark" ? "bg-[#1e1e1e] border-white/10 text-gray-400" : "bg-white border-gray-100"}`, children: [
-          /* @__PURE__ */ jsxs8("div", { className: "flex min-w-0 items-center gap-2 overflow-hidden", children: [
-            /* @__PURE__ */ jsx9(FileCode, { className: "h-4 w-4 shrink-0 text-blue-500" }),
-            isTabbedMode ? /* @__PURE__ */ jsx9("div", { className: "flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap", children: visibleTabs.map((tab) => {
-              const isMediaTab = tab === "media";
-              const isApiServerTab = tab === "api-server";
-              const isFixtureFile = hasDomFixtures && tab !== "script.js";
-              const isReadOnlyTab = isMediaTab || isApiServerTab || isFixtureFile;
-              const tabLabel = isMediaTab ? "Media" : isApiServerTab ? "API Server" : tab;
-              return /* @__PURE__ */ jsxs8(
-                "button",
-                {
-                  type: "button",
-                  onClick: () => setActiveTab(tab),
-                  title: isMediaTab ? "Read-only media" : isApiServerTab ? "Read-only mock API" : isFixtureFile ? "Fixed fixture" : void 0,
-                  "aria-pressed": selectedTab === tab,
-                  className: `px-2 py-1 rounded text-xs font-mono font-medium transition-colors ${selectedTab === tab ? themeMode === "dark" ? "bg-white/10 text-blue-400" : "bg-blue-50 text-blue-600" : "opacity-50 hover:opacity-80"}`,
-                  children: [
-                    tabLabel,
-                    isReadOnlyTab && /* @__PURE__ */ jsx9(Lock2, { "aria-hidden": "true", className: "ml-1 inline h-3 w-3" })
-                  ]
-                },
-                tab
-              );
-            }) }) : /* @__PURE__ */ jsx9("span", { className: "text-xs font-mono font-medium hidden sm:inline", children: getDisplayFilename(environmentMode) })
-          ] }),
-          /* @__PURE__ */ jsxs8("div", { className: "flex items-center gap-4", children: [
-            /* @__PURE__ */ jsxs8("div", { className: "flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5", children: [
-              /* @__PURE__ */ jsxs8(
-                "button",
-                {
-                  onClick: () => setLayout("horizontal"),
-                  title: "Split View (Side by Side)",
-                  className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "horizontal" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
-                  children: [
-                    /* @__PURE__ */ jsx9(Columns, { size: 12 }),
-                    /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Split" })
-                  ]
-                }
-              ),
-              /* @__PURE__ */ jsxs8(
-                "button",
-                {
-                  onClick: () => setLayout("vertical"),
-                  title: "Vertical View (Stacked)",
-                  className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "vertical" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
-                  children: [
-                    /* @__PURE__ */ jsx9(Rows, { size: 12 }),
-                    /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Stacked" })
-                  ]
-                }
-              )
-            ] }),
-            isPython && runtimeStatus.state !== "ready" ? /* @__PURE__ */ jsx9(
-              Button,
-              {
-                onClick: runtimeStatus.state === "failed" ? onRetry : void 0,
-                disabled: runtimeStatus.state === "loading",
-                variant: "primary",
-                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-                icon: runtimeStatus.state === "loading" ? /* @__PURE__ */ jsx9(LoaderCircle, { className: "animate-spin", size: 14 }) : /* @__PURE__ */ jsx9(RotateCcw, { size: 14 }),
-                children: runtimeStatus.state === "loading" ? "LOADING PYTHON\u2026" : "RETRY LOADING"
-              }
-            ) : isPython && isRunning ? /* @__PURE__ */ jsx9(
-              Button,
-              {
-                onClick: onStop,
-                variant: "primary",
-                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-                icon: /* @__PURE__ */ jsx9(Square, { size: 14 }),
-                children: "STOP"
-              }
-            ) : !isServerMode && /* @__PURE__ */ jsx9(
-              Button,
-              {
-                onClick: handleRunClick,
-                disabled: isRunning && !mockApiEnabled || !isPredictionFulfilled,
-                title: runHotkeys ? `Run code (${getRunHotkeyHint()})` : void 0,
-                variant: "primary",
-                className: "h-8 !px-5 text-xs font-bold shadow-lg shadow-blue-500/20",
-                icon: isRunning ? /* @__PURE__ */ jsx9(CheckCircle2, { className: "animate-pulse", size: 14 }) : /* @__PURE__ */ jsx9(Play, { size: 14 }),
-                children: isRunning ? mockApiEnabled ? "RUN AGAIN" : "RUNNING..." : "RUN CODE"
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxs8("div", { ref: containerRef, className: `flex-1 flex overflow-hidden ${layout === "horizontal" ? "flex-row" : "flex-col"}`, children: [
-          /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${editorRatio * 100}%` }, className: "relative flex flex-col min-w-0 min-h-0", children: reactAppBundleError ? /* @__PURE__ */ jsxs8(
-            "div",
-            {
-              role: "alert",
-              className: `m-4 rounded border p-4 text-sm ${themeMode === "dark" ? "border-red-400/30 bg-red-950/30 text-red-200" : "border-red-200 bg-red-50 text-red-800"}`,
-              children: [
-                /* @__PURE__ */ jsx9("strong", { children: "Invalid React App workspace:" }),
-                " ",
-                reactAppBundleError
-              ]
-            }
-          ) : selectedTab === "media" ? /* @__PURE__ */ jsx9(
-            MediaPanel,
-            {
-              mediaAssets: environmentMode === "html-js-css-media" ? mediaAssets ?? [] : [],
-              themeMode
-            }
-          ) : selectedTab === "api-server" ? /* @__PURE__ */ jsx9(ApiServerPanel, { mockApi, themeMode }) : isPredictionSourceMode ? /* @__PURE__ */ jsx9(
-            ReadOnlyCodeViewer,
-            {
-              code: editorCode,
-              filename: displayedFilename,
-              language: displayedLanguage,
-              themeMode
-            }
-          ) : /* @__PURE__ */ jsx9(React5.Suspense, { fallback: /* @__PURE__ */ jsx9("div", { className: "h-full w-full flex items-center justify-center text-sm opacity-50", children: "Loading Editor..." }), children: /* @__PURE__ */ jsx9(
-            CodeEditor,
-            {
-              code: editorCode,
-              onChange: handleEditorChange,
-              themeMode,
-              environmentMode,
-              sessionId,
-              activeFile: isTabbedMode ? selectedFile ?? void 0 : void 0,
-              enableEmmet,
-              createTypeScriptWorker,
-              workspaceFiles: files ?? void 0,
-              readOnly: hasDomFixtures && selectedFile !== "script.js"
-            }
-          ) }) }),
+        /* @__PURE__ */ jsxs8(
+          "div",
+          {
+            onMouseDown: isDocked ? (event) => event.preventDefault() : void 0,
+            className: `h-12 ${isPhone ? "px-2" : "px-4"} border-b flex items-center justify-between ${themeMode === "dark" ? "bg-[#1e1e1e] border-white/10 text-gray-400" : "bg-white border-gray-100"}`,
+            children: [
+              /* @__PURE__ */ jsxs8("div", { className: "flex min-w-0 items-center gap-2 overflow-hidden", children: [
+                !isPhone && /* @__PURE__ */ jsx9(FileCode, { className: "h-4 w-4 shrink-0 text-blue-500" }),
+                isPhone ? paneSwitch : isTabbedMode ? fileTabs : /* @__PURE__ */ jsx9("span", { className: "text-xs font-mono font-medium hidden sm:inline", children: getDisplayFilename(environmentMode) })
+              ] }),
+              /* @__PURE__ */ jsxs8("div", { className: `flex items-center ${isPhone ? "gap-2" : "gap-4"}`, children: [
+                isPhone && isDocked ? /* @__PURE__ */ jsx9(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: closeFullScreen,
+                    "aria-label": "Close full screen",
+                    title: "Close full screen",
+                    className: "h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100",
+                    children: /* @__PURE__ */ jsx9(X, { size: 20 })
+                  }
+                ) : canSwitch && /* @__PURE__ */ jsx9(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => chooseTouchLayout(isTouch ? "desktop" : "touch"),
+                    "aria-label": isTouch ? "Use desktop layout" : "Use touch layout",
+                    title: isTouch ? "Use desktop layout" : "Use touch layout",
+                    className: "h-10 w-10 shrink-0 flex items-center justify-center rounded-md opacity-60 hover:opacity-100",
+                    children: isTouch ? /* @__PURE__ */ jsx9(Monitor, { size: 18 }) : /* @__PURE__ */ jsx9(Smartphone, { size: 18 })
+                  }
+                ),
+                !isPhone && /* @__PURE__ */ jsxs8("div", { className: "flex bg-black/5 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5", children: [
+                  /* @__PURE__ */ jsxs8(
+                    "button",
+                    {
+                      onClick: () => setLayout("horizontal"),
+                      title: "Split View (Side by Side)",
+                      className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "horizontal" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
+                      children: [
+                        /* @__PURE__ */ jsx9(Columns, { size: 12 }),
+                        /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Split" })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ jsxs8(
+                    "button",
+                    {
+                      onClick: () => setLayout("vertical"),
+                      title: "Vertical View (Stacked)",
+                      className: `flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-tight transition-all ${layout === "vertical" ? "bg-white dark:bg-gray-700 shadow-sm text-blue-500" : "opacity-40 hover:opacity-60"}`,
+                      children: [
+                        /* @__PURE__ */ jsx9(Rows, { size: 12 }),
+                        /* @__PURE__ */ jsx9("span", { className: "hidden md:inline", children: "Stacked" })
+                      ]
+                    }
+                  )
+                ] }),
+                isPython && runtimeStatus.state !== "ready" ? /* @__PURE__ */ jsx9(
+                  Button,
+                  {
+                    onClick: runtimeStatus.state === "failed" ? onRetry : void 0,
+                    disabled: runtimeStatus.state === "loading",
+                    variant: "primary",
+                    className: `${isTouch ? "h-10" : "h-8"} ${isPhone ? "!px-3" : "!px-5"} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`,
+                    icon: runtimeStatus.state === "loading" ? /* @__PURE__ */ jsx9(LoaderCircle, { className: "animate-spin", size: 14 }) : /* @__PURE__ */ jsx9(RotateCcw, { size: 14 }),
+                    children: runtimeStatus.state === "loading" ? "LOADING PYTHON\u2026" : "RETRY LOADING"
+                  }
+                ) : isPython && isRunning ? /* @__PURE__ */ jsx9(
+                  Button,
+                  {
+                    onClick: onStop,
+                    variant: "primary",
+                    className: `${isTouch ? "h-10" : "h-8"} ${isPhone ? "!px-3" : "!px-5"} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`,
+                    icon: /* @__PURE__ */ jsx9(Square, { size: 14 }),
+                    children: "STOP"
+                  }
+                ) : !isServerMode && /* @__PURE__ */ jsx9(
+                  Button,
+                  {
+                    onClick: handleRunClick,
+                    disabled: isRunning && !mockApiEnabled || !isPredictionFulfilled,
+                    title: runHotkeys ? `Run code (${getRunHotkeyHint()})` : void 0,
+                    variant: "primary",
+                    className: `${isTouch ? "h-10" : "h-8"} ${isPhone ? "!px-3" : "!px-5"} whitespace-nowrap text-xs font-bold shadow-lg shadow-blue-500/20`,
+                    icon: isRunning ? /* @__PURE__ */ jsx9(CheckCircle2, { className: "animate-pulse", size: 14 }) : /* @__PURE__ */ jsx9(Play, { size: 14 }),
+                    children: isRunning ? mockApiEnabled ? "RUN AGAIN" : "RUNNING..." : "RUN CODE"
+                  }
+                )
+              ] })
+            ]
+          }
+        ),
+        isPhone && isTabbedMode && phonePane === "code" && /* @__PURE__ */ jsx9(
+          "div",
+          {
+            onMouseDown: isDocked ? (event) => event.preventDefault() : void 0,
+            className: `shrink-0 px-2 py-1 border-b ${themeMode === "dark" ? "border-white/10 text-gray-400" : "border-gray-100"}`,
+            children: fileTabs
+          }
+        ),
+        /* @__PURE__ */ jsxs8("div", { ref: containerRef, className: `relative flex-1 min-h-0 flex overflow-hidden ${layout === "horizontal" ? "flex-row" : "flex-col"}`, children: [
           /* @__PURE__ */ jsx9(
             "div",
             {
-              onMouseDown: handleMouseDown,
-              className: `flex items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === "horizontal" ? "w-1.5 cursor-col-resize" : "h-1.5 cursor-row-resize"} ${themeMode === "dark" ? "bg-black/40" : "bg-gray-100"}`,
+              onFocus: () => setIsTyping(true),
+              onBlur: (event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setIsTyping(false);
+              },
+              style: isPhone ? void 0 : { [layout === "horizontal" ? "width" : "height"]: `${editorRatio * 100}%` },
+              className: isPhone ? `absolute inset-0 flex flex-col ${phonePane === "code" ? "" : "invisible"}` : "relative flex flex-col min-w-0 min-h-0",
+              children: reactAppBundleError ? /* @__PURE__ */ jsxs8(
+                "div",
+                {
+                  role: "alert",
+                  className: `m-4 rounded border p-4 text-sm ${themeMode === "dark" ? "border-red-400/30 bg-red-950/30 text-red-200" : "border-red-200 bg-red-50 text-red-800"}`,
+                  children: [
+                    /* @__PURE__ */ jsx9("strong", { children: "Invalid React App workspace:" }),
+                    " ",
+                    reactAppBundleError
+                  ]
+                }
+              ) : selectedTab === "media" ? /* @__PURE__ */ jsx9(
+                MediaPanel,
+                {
+                  mediaAssets: environmentMode === "html-js-css-media" ? mediaAssets ?? [] : [],
+                  themeMode
+                }
+              ) : selectedTab === "api-server" ? /* @__PURE__ */ jsx9(ApiServerPanel, { mockApi, themeMode }) : isPredictionSourceMode ? /* @__PURE__ */ jsx9(
+                ReadOnlyCodeViewer,
+                {
+                  code: editorCode,
+                  filename: displayedFilename,
+                  language: displayedLanguage,
+                  themeMode
+                }
+              ) : /* @__PURE__ */ jsx9(React5.Suspense, { fallback: /* @__PURE__ */ jsx9("div", { className: "h-full w-full flex items-center justify-center text-sm opacity-50", children: "Loading Editor..." }), children: /* @__PURE__ */ jsx9(
+                CodeEditor,
+                {
+                  code: editorCode,
+                  onChange: handleEditorChange,
+                  themeMode,
+                  environmentMode,
+                  sessionId,
+                  activeFile: isTabbedMode ? selectedFile ?? void 0 : void 0,
+                  enableEmmet,
+                  createTypeScriptWorker,
+                  workspaceFiles: files ?? void 0,
+                  readOnly: hasDomFixtures && selectedFile !== "script.js",
+                  touch: !isTouch ? "off" : showKeys ? "keys" : "on"
+                }
+              ) })
+            }
+          ),
+          /* @__PURE__ */ jsx9(
+            "div",
+            {
+              onPointerDown: handlePointerDown,
+              "data-testid": "pane-divider",
+              className: `${isPhone ? "hidden" : "flex"} touch-none items-center justify-center shrink-0 hover:bg-blue-500/50 transition-colors z-10 ${layout === "horizontal" ? `${isTouch ? "w-5" : "w-1.5"} cursor-col-resize` : `${isTouch ? "h-5" : "h-1.5"} cursor-row-resize`} ${themeMode === "dark" ? "bg-black/40" : "bg-gray-100"}`,
               children: layout === "horizontal" ? /* @__PURE__ */ jsx9(GripVertical, { size: 10, className: "opacity-20" }) : /* @__PURE__ */ jsx9(GripHorizontal3, { size: 10, className: "opacity-20" })
             }
           ),
-          /* @__PURE__ */ jsx9("div", { style: { [layout === "horizontal" ? "width" : "height"]: `${(1 - editorRatio) * 100}%` }, className: `relative flex flex-col min-w-0 min-h-0 ${isDragging ? "pointer-events-none" : ""}`, children: /* @__PURE__ */ jsx9("div", { className: "flex-1 p-2 md:p-3 overflow-hidden", children: isServerMode ? /* @__PURE__ */ jsx9(
-            ServerOutput,
+          /* @__PURE__ */ jsx9(
+            "div",
             {
-              runTrigger,
-              code,
-              themeMode,
-              environmentMode,
-              isBlurred: !isPredictionFulfilled,
-              debugMode,
-              onTriggerRun: handleRunClick,
-              sendTrigger
+              style: isPhone ? void 0 : { [layout === "horizontal" ? "width" : "height"]: `${(1 - editorRatio) * 100}%` },
+              className: `${isPhone ? `absolute inset-0 flex flex-col ${phonePane === "output" ? "" : "invisible"}` : "relative flex flex-col min-w-0 min-h-0"} ${isDragging ? "pointer-events-none" : ""}`,
+              children: /* @__PURE__ */ jsx9("div", { className: "flex-1 p-2 md:p-3 overflow-hidden", children: isServerMode ? /* @__PURE__ */ jsx9(
+                ServerOutput,
+                {
+                  runTrigger,
+                  code,
+                  themeMode,
+                  environmentMode,
+                  isBlurred: !isPredictionFulfilled,
+                  debugMode,
+                  onTriggerRun: handleRunClick,
+                  sendTrigger
+                }
+              ) : /* @__PURE__ */ jsx9(
+                OutputFrame,
+                {
+                  runTrigger,
+                  code,
+                  themeMode,
+                  environmentMode,
+                  fixtureHtml: environmentMode === "dom" ? fixtureHtml : void 0,
+                  fixtureCss: environmentMode === "dom" ? fixtureCss : void 0,
+                  mockApi: mockApiEnabled ? mockApi : void 0,
+                  isBlurred: !isPredictionFulfilled,
+                  isPredictionMode: !!predictionPrompt,
+                  debugMode,
+                  onExecutionComplete: mockApiEnabled || isPython ? onExecutionComplete : void 0,
+                  onRuntimeStatus: isPython ? onRuntimeStatus : void 0,
+                  stopTrigger,
+                  retryTrigger,
+                  pythonInput,
+                  pythonFallbackUrl
+                }
+              ) })
             }
-          ) : /* @__PURE__ */ jsx9(
-            OutputFrame,
-            {
-              runTrigger,
-              code,
-              themeMode,
-              environmentMode,
-              fixtureHtml: environmentMode === "dom" ? fixtureHtml : void 0,
-              fixtureCss: environmentMode === "dom" ? fixtureCss : void 0,
-              mockApi: mockApiEnabled ? mockApi : void 0,
-              isBlurred: !isPredictionFulfilled,
-              isPredictionMode: !!predictionPrompt,
-              debugMode,
-              onExecutionComplete: mockApiEnabled || isPython ? onExecutionComplete : void 0,
-              onRuntimeStatus: isPython ? onRuntimeStatus : void 0,
-              stopTrigger,
-              retryTrigger,
-              pythonInput,
-              pythonFallbackUrl
-            }
-          ) }) })
+          )
         ] })
       ]
     }
@@ -4034,16 +4236,17 @@ var CodeShoebox = ({
   debugMode = false,
   pythonInput,
   pythonFallbackUrl,
-  runHotkeys = true
+  runHotkeys = true,
+  touchUi = "off"
 }) => {
-  const [runTrigger, setRunTrigger] = useState5(0);
-  const [isRunning, setIsRunning] = useState5(false);
-  const [runtimeStatus, setRuntimeStatus] = useState5(() => initialRuntimeStatus(environmentMode));
-  const [stopTrigger, setStopTrigger] = useState5(0);
-  const [retryTrigger, setRetryTrigger] = useState5(0);
+  const [runTrigger, setRunTrigger] = useState6(0);
+  const [isRunning, setIsRunning] = useState6(false);
+  const [runtimeStatus, setRuntimeStatus] = useState6(() => initialRuntimeStatus(environmentMode));
+  const [stopTrigger, setStopTrigger] = useState6(0);
+  const [retryTrigger, setRetryTrigger] = useState6(0);
   const runFallbackRef = useRef4(null);
   const isPython = environmentMode === "python";
-  useEffect4(() => {
+  useEffect5(() => {
     setRunTrigger(0);
     setIsRunning(false);
     setStopTrigger(0);
@@ -4051,7 +4254,7 @@ var CodeShoebox = ({
     setRuntimeStatus(initialRuntimeStatus(environmentMode));
     if (runFallbackRef.current) clearTimeout(runFallbackRef.current);
   }, [sessionId, environmentMode]);
-  useEffect4(() => () => {
+  useEffect5(() => () => {
     if (runFallbackRef.current) clearTimeout(runFallbackRef.current);
   }, []);
   const handleRun = () => {
@@ -4110,6 +4313,7 @@ var CodeShoebox = ({
           mediaAssets,
           enableEmmet,
           runHotkeys,
+          touchUi,
           createTypeScriptWorker,
           mockApi,
           predictionPrompt: prediction_prompt,
@@ -4132,7 +4336,7 @@ var CodeShoebox = ({
 var initialRuntimeStatus = (mode) => ({ state: mode === "python" ? "loading" : "ready" });
 
 // hooks/useSandboxState.ts
-import { useState as useState6, useEffect as useEffect5, useCallback as useCallback4 } from "react";
+import { useState as useState7, useEffect as useEffect6, useCallback as useCallback4 } from "react";
 
 // theme.ts
 var baseTheme = {
@@ -4976,12 +5180,12 @@ var useSandboxState = (persistenceKey, initialCodeOverride, defaultMode = "dom")
       return fallback;
     }
   }, [persistenceKey, getStorageKey, initialCodeOverride]);
-  const [environmentMode, setEnvironmentMode] = useState6(() => loadState("env_mode", defaultMode, VALID_MODES));
-  const [themeMode, setThemeMode] = useState6(() => loadState("theme_mode", "dark", ["light", "dark"]));
-  const [activeThemeName, setActiveThemeName] = useState6(() => loadState("theme_name", themes[0].name, themes.map((t) => t.name)));
-  const [code, setCode] = useState6(() => loadCode(environmentMode));
-  const [sessionId, setSessionId] = useState6(() => Math.floor(Math.random() * 1e6));
-  useEffect5(() => {
+  const [environmentMode, setEnvironmentMode] = useState7(() => loadState("env_mode", defaultMode, VALID_MODES));
+  const [themeMode, setThemeMode] = useState7(() => loadState("theme_mode", "dark", ["light", "dark"]));
+  const [activeThemeName, setActiveThemeName] = useState7(() => loadState("theme_name", themes[0].name, themes.map((t) => t.name)));
+  const [code, setCode] = useState7(() => loadCode(environmentMode));
+  const [sessionId, setSessionId] = useState7(() => Math.floor(Math.random() * 1e6));
+  useEffect6(() => {
     if (!persistenceKey) return;
     localStorage.setItem(getStorageKey("env_mode"), environmentMode);
     localStorage.setItem(getStorageKey("theme_mode"), themeMode);

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { basicSetup } from "codemirror";
 import { Annotation, Compartment, EditorState, StateEffect, Transaction } from "@codemirror/state";
-import { EditorView, keymap as keymap2 } from "@codemirror/view";
+import { EditorView as EditorView2, keymap as keymap2 } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
@@ -26,8 +26,93 @@ var codeMirrorKeys = [
   ]))
 ];
 
+// components/touchKeys.ts
+import { EditorView } from "@codemirror/view";
+import { insertBracket } from "@codemirror/autocomplete";
+var SCRIPT_KEYS = ["{", "}", "(", ")", "=", ";", '"', "'", "`", "[", "]", "<", ">", ".", "/", "+", "-", "*", "!", "&", "|", "$", ":", ",", "_"];
+function symbolsForPath(path) {
+  if (path.endsWith(".html")) return ["<", ">", "/", "=", '"', "-", ".", "#", ":", ";", "!", "'", "(", ")", "{", "}", "&", "_"];
+  if (path.endsWith(".css")) return ["{", "}", ":", ";", ".", "#", "-", "(", ")", ",", "%", '"', "'", ">", "*", "/", "@", "!"];
+  if (path.endsWith(".py")) return ["(", ")", ":", "=", '"', "'", "[", "]", "{", "}", "_", ".", ",", "+", "-", "*", "/", "%", "<", ">", "#", "!"];
+  if (path.endsWith("x")) return ["<", ">", "/", "{", "}", "(", ")", "=", '"', "'", ";", "`", "[", "]", ".", ":", ",", "!", "&", "|", "?", "$", "+", "-"];
+  return SCRIPT_KEYS;
+}
+function typeSymbol(view, symbol) {
+  if (view.state.readOnly) return;
+  const paired = insertBracket(view.state, symbol);
+  view.dispatch(paired ?? view.state.update(view.state.replaceSelection(symbol), {
+    scrollIntoView: true,
+    userEvent: "input.type"
+  }));
+}
+var PLAIN = {
+  "\u2018": "'",
+  "\u2019": "'",
+  "\u201C": '"',
+  "\u201D": '"',
+  "\u2014": "--",
+  "\u2013": "-",
+  "\u2026": "..."
+};
+var plainPunctuation = EditorView.inputHandler.of((view, from, to, text) => {
+  const plain = PLAIN[text];
+  if (!plain || view.state.readOnly) return false;
+  if (from !== view.state.selection.main.from || to !== view.state.selection.main.to) {
+    view.dispatch({ changes: { from, to, insert: plain }, selection: { anchor: from + plain.length }, userEvent: "input.type" });
+  } else typeSymbol(view, plain);
+  return true;
+});
+
+// components/TouchKeyRow.tsx
+import { cursorCharLeft, cursorCharRight, indentMore, undo } from "@codemirror/commands";
+import { acceptCompletion as acceptCompletion2 } from "@codemirror/autocomplete";
+import { ArrowLeft, ArrowRight, IndentIncrease, KeyboardOff, Undo2 } from "lucide-react";
+import { jsx, jsxs } from "react/jsx-runtime";
+var TouchKeyRow = ({ getView, path, themeMode }) => {
+  const dark = themeMode === "dark";
+  const key = `h-9 min-w-[36px] px-2 shrink-0 flex items-center justify-center rounded-md font-mono text-base ${dark ? "bg-white/10 text-gray-100 active:bg-white/30" : "bg-white text-gray-800 shadow-sm active:bg-blue-100"}`;
+  const keepFocus = (event) => event.preventDefault();
+  const run = (action) => () => {
+    const view = getView();
+    if (view) action(view);
+  };
+  const button = (label, content, action) => /* @__PURE__ */ jsx(
+    "button",
+    {
+      type: "button",
+      "aria-label": label,
+      className: key,
+      onPointerDown: keepFocus,
+      onMouseDown: keepFocus,
+      onClick: run(action),
+      children: content
+    },
+    label
+  );
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      role: "toolbar",
+      "aria-label": "Coding keys",
+      className: `shrink-0 flex items-center border-t ${dark ? "bg-[#2b2b2d] border-white/10" : "bg-gray-200 border-gray-300"}`,
+      children: [
+        /* @__PURE__ */ jsxs("div", { className: "flex flex-1 min-w-0 gap-1.5 overflow-x-auto px-1.5 py-1.5", children: [
+          button("Tab", /* @__PURE__ */ jsx(IndentIncrease, { size: 18 }), (view) => acceptCompletion2(view) || indentMore(view)),
+          symbolsForPath(path).map((symbol) => button(symbol, symbol, (view) => typeSymbol(view, symbol)))
+        ] }),
+        /* @__PURE__ */ jsxs("div", { className: `flex shrink-0 gap-1.5 px-1.5 py-1.5 border-l ${dark ? "border-white/10" : "border-gray-300"}`, children: [
+          button("Move left", /* @__PURE__ */ jsx(ArrowLeft, { size: 18 }), cursorCharLeft),
+          button("Move right", /* @__PURE__ */ jsx(ArrowRight, { size: 18 }), cursorCharRight),
+          button("Undo", /* @__PURE__ */ jsx(Undo2, { size: 18 }), undo),
+          button("Hide keyboard", /* @__PURE__ */ jsx(KeyboardOff, { size: 18 }), (view) => view.contentDOM.blur())
+        ] })
+      ]
+    }
+  );
+};
+
 // components/CodeMirrorCodeEditor.tsx
-import { jsx } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var emptyWorkspace = {};
 var typeScriptModes = /* @__PURE__ */ new Set(["typescript", "react-ts", "node-ts", "express-ts", "hono-ts", "p5-ts"]);
 var externalChange = Annotation.define();
@@ -44,11 +129,12 @@ function editorLanguage({ activeFile, environmentMode }) {
   if (activeFile?.endsWith(".css")) return css();
   if (activeFile?.endsWith(".py") || environmentMode === "python") return python();
   const typescript = activeFile ? /\.tsx?$/.test(activeFile) : ["typescript", "react-ts", "express-ts", "hono-ts", "p5-ts", "node-ts"].includes(environmentMode);
-  const jsx2 = activeFile ? /\.[jt]sx$/.test(activeFile) : ["react", "react-app", "react-ts"].includes(environmentMode);
-  return javascript({ typescript, jsx: jsx2 });
+  const jsx3 = activeFile ? /\.[jt]sx$/.test(activeFile) : ["react", "react-app", "react-ts"].includes(environmentMode);
+  return javascript({ typescript, jsx: jsx3 });
 }
 var CodeMirrorCodeEditor = (props) => {
-  const { code, onChange, activeFile, environmentMode, themeMode, readOnly = false, enableEmmet = false, createTypeScriptWorker, workspaceFiles } = props;
+  const { code, onChange, activeFile, environmentMode, themeMode, readOnly = false, enableEmmet = false, createTypeScriptWorker, workspaceFiles, touch = "off" } = props;
+  const isTouch = touch !== "off";
   const parent = useRef(null);
   const controller = useRef(null);
   const callback = useRef(onChange);
@@ -70,25 +156,26 @@ var CodeMirrorCodeEditor = (props) => {
   const wantsEmmet = enableEmmet && !readOnly && path.endsWith(".html");
   const extensions = useMemo(() => [
     codeMirrorKeys,
+    ...isTouch ? [plainPunctuation] : [],
     basicSetup,
     typeSupport.of([]),
     emmetSupport.of([]),
     keymap2.of([indentWithTab]),
     editorLanguage({ activeFile, environmentMode }),
-    EditorView.lineWrapping,
+    EditorView2.lineWrapping,
     EditorState.readOnly.of(readOnly),
-    EditorView.editable.of(!readOnly),
-    EditorView.contentAttributes.of({ "aria-label": "Code editor" }),
-    EditorView.theme({
-      "&": { height: "100%", fontSize: "14px", backgroundColor: themeMode === "dark" ? "#1e1e1e" : "#fffffe" },
+    EditorView2.editable.of(!readOnly),
+    EditorView2.contentAttributes.of({ "aria-label": "Code editor" }),
+    EditorView2.theme({
+      "&": { height: "100%", fontSize: isTouch ? "16px" : "14px", backgroundColor: themeMode === "dark" ? "#1e1e1e" : "#fffffe" },
       ".cm-scroller": { overflow: "auto", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", lineHeight: "24px" },
       ".cm-content": { padding: "16px 0", textAlign: "left" },
       ".cm-gutters": { backgroundColor: themeMode === "dark" ? "#1e1e1e" : "#fffffe", border: "none" }
     }, { dark: themeMode === "dark" }),
     ...themeMode === "dark" ? [oneDark] : []
-  ], [activeFile, environmentMode, readOnly, themeMode, emmetSupport, typeSupport]);
+  ], [activeFile, environmentMode, readOnly, themeMode, emmetSupport, typeSupport, isTouch]);
   useEffect(() => {
-    const listener = EditorView.updateListener.of((update) => {
+    const listener = EditorView2.updateListener.of((update) => {
       if (update.docChanged && !update.transactions.some((transaction) => transaction.annotation(externalChange))) {
         const code2 = update.state.doc.toString();
         const current2 = controller.current;
@@ -99,7 +186,7 @@ var CodeMirrorCodeEditor = (props) => {
         callback.current(code2);
       }
     });
-    const view = new EditorView({ parent: parent.current, extensions: [listener] });
+    const view = new EditorView2({ parent: parent.current, extensions: [listener] });
     const current = { view, files: /* @__PURE__ */ new Map(), pendingLocalChanges: /* @__PURE__ */ new Map(), listener };
     controller.current = current;
     return () => {
@@ -170,7 +257,7 @@ var CodeMirrorCodeEditor = (props) => {
         const nextState = saved ?? EditorState.create({ doc: code, extensions: config });
         current.view.setState(nextState.update({ effects: [StateEffect.reconfigure.of(config), ...assistance] }).state);
         current.file = file;
-        current.view.focus();
+        if (!isTouch) current.view.focus();
       } else {
         current.view.dispatch({ effects: [StateEffect.reconfigure.of(config), ...assistance] });
       }
@@ -188,8 +275,12 @@ var CodeMirrorCodeEditor = (props) => {
         annotations: [externalChange.of(true), Transaction.addToHistory.of(false)]
       });
     }
-  }, [activeFile, code, extensions, path, wantsEmmet, emmetSupport, wantsTypeChecking, typeSupport, workspaceFiles]);
-  return /* @__PURE__ */ jsx("div", { ref: parent, "data-editor-backend": "codemirror", className: "h-full w-full overflow-hidden" });
+  }, [activeFile, code, extensions, path, wantsEmmet, emmetSupport, wantsTypeChecking, typeSupport, workspaceFiles, isTouch]);
+  const isFramed = window.self !== window.top;
+  return /* @__PURE__ */ jsxs2("div", { className: `h-full w-full flex overflow-hidden ${isFramed ? "flex-col-reverse" : "flex-col"}`, children: [
+    /* @__PURE__ */ jsx2("div", { ref: parent, "data-editor-backend": "codemirror", className: "flex-1 min-h-0 w-full overflow-hidden" }),
+    touch === "keys" && !readOnly && /* @__PURE__ */ jsx2(TouchKeyRow, { getView: () => controller.current?.view, path, themeMode })
+  ] });
 };
 export {
   CodeMirrorCodeEditor,

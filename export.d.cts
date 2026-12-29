@@ -88,7 +88,11 @@ interface EditorProps {
     onChange: (code: string) => void;
     theme?: ThemeMode;
 }
+/** 'auto' uses the touch layout when touch is the main input, and lets the learner switch; 'always' forces it on. */
+type TouchUi = 'auto' | 'always' | 'off';
 interface CodeShoeboxProps {
+    /** Prototype: phone layout, coding key row and larger touch targets. Defaults to 'off'. */
+    touchUi?: TouchUi;
     /** Optional browser worker factory. CodeMirror invokes it only for editable TS/TSX lessons. */
     createTypeScriptWorker?: () => Worker;
     code: string;
@@ -164,4 +168,4 @@ type ReactAppBundleInput = {
 /** Serialize and validate the public, bounded `react-app` workspace format. */
 declare const serializeReactAppBundle: (files: Readonly<ReactAppBundleInput>) => string;
 
-export { CodeShoebox, type CodeShoeboxProps, type EditorProps, type EnvironmentMode, type ExecutionMessage, type JsonValue, type MediaAsset, type MockApiConfig, type MockApiMethod, type MockApiRoute, type ReactAppBundleInput, type RuntimeStatus, type Theme, type ThemeColors, type ThemeMode, baseTheme, borisTheme, modernLabTheme, serializeReactAppBundle, themes, useAutoKey, useSandboxState };
+export { CodeShoebox, type CodeShoeboxProps, type EditorProps, type EnvironmentMode, type ExecutionMessage, type JsonValue, type MediaAsset, type MockApiConfig, type MockApiMethod, type MockApiRoute, type ReactAppBundleInput, type RuntimeStatus, type Theme, type ThemeColors, type ThemeMode, type TouchUi, baseTheme, borisTheme, modernLabTheme, serializeReactAppBundle, themes, useAutoKey, useSandboxState };
